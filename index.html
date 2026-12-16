@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f4f0" />
+    <meta name="description" content="在浏览器本地设计用于原型与演示的印章图形，支持透明 PNG 和 SVG 导出。" />
+    <title>印作 · 在线印章设计器</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="印作首页">
+        <span class="brand-mark" aria-hidden="true">印</span>
+        <span class="brand-copy"><strong>印作</strong><small>STUDIO · 设计工具</small></span>
+      </a>
+      <nav class="top-links" aria-label="页面导航">
+        <a href="#editor">设计器</a>
+        <a href="#guide">使用说明</a>
+      </nav>
+      <span class="privacy-pill"><span></span> 本地处理 · 不上传内容</span>
+    </header>
+
+    <main id="top">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">SEAL DESIGN STUDIO <span>01 / 04</span></p>
+          <h1>让每一枚印章，<br class="mobile-break" />从构想到成形。</h1>
+          <p class="intro-copy">用文字、图形与印色，组合出一枚属于你的印章图稿。所有编辑都在当前浏览器中完成。</p>
+        </div>
+        <div class="intro-note"><span class="note-icon">✳</span><span>为设计稿、原型和<br />创作练习而生</span></div>
+      </section>
+
+      <section class="editor-shell" id="editor" aria-label="印章编辑器">
+        <aside class="settings-panel">
+          <div class="panel-heading">
+            <div><span class="section-kicker">01 — CONFIGURE</span><h2>印章配置</h2></div>
+            <button class="text-button" id="resetButton" type="button">恢复默认</button>
+          </div>
+
+          <section class="control-section type-section">
+            <div class="control-label-row"><label>印章形态</label><span class="micro-hint">选择一种结构</span></div>
+            <div class="type-grid" role="group" aria-label="印章形态">
+              <button class="type-option is-active" type="button" data-type="circle" aria-pressed="true"><span class="type-icon circle-icon"></span><span>圆形章</span></button>
+              <button class="type-option" type="button" data-type="ellipse" aria-pressed="false"><span class="type-icon ellipse-icon"></span><span>椭圆章</span></button>
+              <button class="type-option" type="button" data-type="square" aria-pressed="false"><span class="type-icon square-icon"></span><span>方形章</span></button>
+              <button class="type-option" type="button" data-type="personal" aria-pressed="false"><span class="type-icon personal-icon">文</span><span>姓名私章</span></button>
+            </div>
+          </section>
+
+          <section class="control-section preset-section">
+            <div class="control-label-row"><label for="presetSelect">快速场景</label><span class="micro-hint">一键填入参考配置</span></div>
+            <select id="presetSelect" class="select-control">
+              <option value="custom">自定义设计</option>
+              <option value="company">企业印章图稿</option>
+              <option value="contract">合同专用章图稿</option>
+              <option value="finance">财务专用章图稿</option>
+              <option value="invoice">票据专用章图稿</option>
+              <option value="legal">法人姓名章图稿</option>
+              <option value="personal">个人姓名印</option>
+            </select>
+          </section>
+
+          <section class="control-section">
+            <div class="section-title"><span class="section-number">A</span><div><h3>印面文字</h3><p>设置印章上的文字内容</p></div></div>
+            <div class="field-block" id="organizationField">
+              <label for="organization">单位或组织名称 <span class="required-mark">*</span></label>
+              <input id="organization" class="text-control" type="text" maxlength="24" autocomplete="off" value="山海创意工作室" />
+              <div class="field-foot"><span id="organizationHint">弧形排列，建议 4–16 个汉字</span><span id="organizationCount">7 / 24</span></div>
+              <p class="field-error" id="organizationError" aria-live="polite"></p>
+            </div>
+            <div class="field-block hidden" id="personalField">
+              <label for="personalName">姓名或闲章文字 <span class="required-mark">*</span></label>
+              <input id="personalName" class="text-control" type="text" maxlength="8" autocomplete="off" value="林文" />
+              <div class="field-foot"><span>建议 2–4 个字，自动分栏排版</span><span id="personalCount">2 / 8</span></div>
+              <p class="field-error" id="personalError" aria-live="polite"></p>
+            </div>
+            <div class="field-block">
+              <label for="stampName">章名或用途文字 <span class="optional-mark">选填</span></label>
+              <input id="stampName" class="text-control" type="text" maxlength="12" autocomplete="off" value="创意设计" />
+            </div>
+            <div class="field-block" id="codeField">
+              <label for="securityCode">辅助编号 <span class="optional-mark">选填</span></label>
+              <input id="securityCode" class="text-control" type="text" maxlength="18" autocomplete="off" placeholder="例如 00000001" value="" />
+              <div class="field-foot"><span>用于设计稿中的识别信息</span><span id="codeCount">0 / 18</span></div>
+              <p class="field-error" id="codeError" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <div class="section-title"><span class="section-number">B</span><div><h3>图形与文字</h3><p>调整视觉重心和字形</p></div></div>
+            <div class="field-block" id="centerField">
+              <label for="centerSymbol">中心图形</label>
+              <select id="centerSymbol" class="select-control">
+                <option value="star">五角星</option><option value="flower">六瓣花</option><option value="diamond">菱形</option><option value="circle">圆点</option><option value="text">自定义文字</option><option value="none">不显示</option>
+              </select>
+            </div>
+            <div class="field-block hidden" id="centerTextField">
+              <label for="centerText">中心短文字</label><input id="centerText" class="text-control" type="text" maxlength="4" value="印" />
+            </div>
+            <div class="field-block">
+              <label for="fontFamily">字形风格</label>
+              <select id="fontFamily" class="select-control"><option value="serif">宋体风格</option><option value="sans">黑体风格</option><option value="calligraphy">楷意风格</option></select>
+            </div>
+            <div class="field-block">
+              <div class="control-label-row"><label for="textSize">主文字号</label><output id="textSizeValue">34</output></div>
+              <input id="textSize" class="range-control" type="range" min="20" max="52" value="34" />
+            </div>
+            <div class="field-block" id="letterSpacingField">
+              <div class="control-label-row"><label for="letterSpacing">弧文字距</label><output id="letterSpacingValue">1</output></div>
+              <input id="letterSpacing" class="range-control" type="range" min="-2" max="8" value="1" />
+            </div>
+          </section>
+
+          <section class="control-section">
+            <div class="section-title"><span class="section-number">C</span><div><h3>印色与尺寸</h3><p>调整印面比例和颜色</p></div></div>
+            <div class="field-block">
+              <label>印色</label>
+              <div class="color-row" role="group" aria-label="印章颜色">
+                <button type="button" class="swatch is-active" data-color="#bd342e" style="--swatch:#bd342e" aria-label="朱砂红" aria-pressed="true"></button>
+                <button type="button" class="swatch" data-color="#9d252a" style="--swatch:#9d252a" aria-label="枣泥红" aria-pressed="false"></button>
+                <button type="button" class="swatch" data-color="#354e79" style="--swatch:#354e79" aria-label="靛蓝" aria-pressed="false"></button>
+                <button type="button" class="swatch" data-color="#343431" style="--swatch:#343431" aria-label="墨黑" aria-pressed="false"></button>
+                <label class="custom-color" title="自选颜色"><input id="customColor" type="color" value="#bd342e" aria-label="自选颜色" /><span>＋</span></label>
+                <span id="colorName" class="color-name">朱砂红</span>
+              </div>
+            </div>
+            <div class="field-block">
+              <div class="control-label-row"><label for="stampSize">图稿尺寸</label><output><span id="stampSizeValue">512</span> px</output></div>
+              <input id="stampSize" class="range-control" type="range" min="200" max="1200" step="8" value="512" />
+            </div>
+            <div class="field-block">
+              <div class="control-label-row"><label for="borderWidth">边线粗细</label><output><span id="borderWidthValue">7</span> px</output></div>
+              <input id="borderWidth" class="range-control" type="range" min="2" max="16" value="7" />
+            </div>
+            <div class="field-block toggle-row">
+              <div><strong>轻微印迹纹理</strong><small>加入柔和的手工印迹质感</small></div>
+              <label class="switch"><input id="textureToggle" type="checkbox" checked /><span></span></label>
+            </div>
+            <div class="field-block" id="textureField">
+              <div class="control-label-row"><label for="textureAmount">纹理程度</label><output id="textureValue">2</output></div>
+              <input id="textureAmount" class="range-control" type="range" min="0" max="6" value="2" />
+            </div>
+          </section>
+          <div class="privacy-callout"><span>⌑</span><p><strong>你的文字只留在本机。</strong><br />预览和导出均由浏览器完成，不会上传到服务器。</p></div>
+        </aside>
+
+        <section class="preview-panel" aria-label="印章预览和导出">
+          <div class="preview-topline"><div><span class="section-kicker">02 — PREVIEW</span><h2>实时预览</h2></div><span class="live-indicator"><i></i> 实时更新</span></div>
+          <div class="preview-stage">
+            <div class="stage-caption"><span>设计画布</span><span id="previewSizeLabel">512 × 512 px</span></div>
+            <div class="stamp-mat">
+              <div class="stamp-artboard" id="stampArtboard" aria-label="透明背景印章预览">
+                <svg id="stampPreview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="印章设计预览"></svg>
+              </div>
+            </div>
+            <p class="preview-note"><span>✳</span> 预览为透明底图，导出时保留透明背景</p>
+          </div>
+          <div class="preview-summary">
+            <div><span class="summary-label">当前设计</span><strong id="summaryTitle">山海创意工作室</strong></div>
+            <span class="summary-chip" id="summaryType">圆形章</span>
+          </div>
+          <div class="export-card">
+            <div class="export-copy"><span class="section-kicker">03 — EXPORT</span><strong>导出你的设计</strong><p>选择适合使用场景的格式，透明背景会一并保留。</p></div>
+            <div class="export-actions"><button class="button-primary" id="downloadPng" type="button"><span>↓</span> 下载 PNG</button><button class="button-secondary" id="downloadSvg" type="button">下载 SVG</button></div>
+            <p class="export-status" id="exportStatus" aria-live="polite"></p>
+          </div>
+          <div class="legal-note"><span>ⓘ</span><p>本工具生成的是设计图稿，<strong>仅用于原型、演示与创作练习</strong>，不具备法律效力。请勿用于仿造、冒用印章或制作具有证明效力的文件。</p></div>
+        </section>
+      </section>
+
+      <section class="guide-section" id="guide">
+        <div class="guide-heading"><span class="section-kicker">04 — HOW TO USE</span><h2>从文字到图稿，<br />只需几步。</h2></div>
+        <div class="guide-steps">
+          <article><span>01</span><h3>挑选形态</h3><p>先选圆形、椭圆、方形或姓名私章，再应用常用设计场景。</p></article>
+          <article><span>02</span><h3>编辑内容</h3><p>填写文字，调节字号、中心图形、线宽和颜色。画面会即时更新。</p></article>
+          <article><span>03</span><h3>导出使用</h3><p>PNG 适合插入设计稿，SVG 适合继续编辑或无损缩放。</p></article>
+        </div>
+      </section>
+      <footer class="page-footer"><span>印作 · 印章设计工作台</span><span>所有图稿均由浏览器本地生成</span></footer>
+    </main>
+  </body>
+</html>
