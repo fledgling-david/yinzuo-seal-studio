@@ -1,118 +1,157 @@
-const FONT_FAMILIES = {
-  serif: "'Songti SC','STSong','SimSun',serif",
-  sans: "'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif",
-  calligraphy: "'KaiTi','STKaiti','KaiTi_GB2312',serif",
+import { renderStampSvg, escapeXml } from "./renderer.js?v=2";
+export { renderStampSvg, escapeXml };
+
+export const TYPES = { circle: "圆形章", ellipse: "椭圆章", square: "方形章", personal: "姓名私章" };
+export const FONTS = { serif: "宋体", hei: "黑体", calligraphy: "楷体", fang: "仿宋", sans: "微软雅黑", arial: "Arial" };
+export const LAYOUTS = { top: "上弧排版", bottom: "下弧排版", line: "水平排版", vertical: "竖向排版", grid: "分栏印文" };
+export const SYMBOLS = { star: "五角星", flower: "六瓣花", diamond: "菱形", circle: "圆点", text: "自定义文字", none: "不显示" };
+export const INKS = { "#d32822": "朱红", "#aa2426": "胭脂红", "#e65129": "橘红", "#285497": "靛蓝", "#282b30": "墨黑" };
+export const companyName = "山海云境文化创意有限公司";
+const code = "0000000000000";
+
+export function textLayer(id, label, text, size, options = {}) {
+  return { id, label, text, kind: "text", visible: true, font: "serif", bold: true,
+    layout: "line", size, spacing: 0, margin: 0, sx: 100, sy: 100, x: 0, y: 0,
+    rotation: 0, color: "", ...options };
+}
+
+function symbol(size, y, symbol = "star") {
+  return textLayer("symbol", "中心图案", "印", size, { kind: "symbol", symbol, y });
+}
+
+function bottom(size, spacing, margin, layout = "bottom", y = 0, text = code) {
+  return textLayer("code", "防伪码（底部文字）", text, size,
+    { font: "arial", bold: false, layout, y, spacing, margin });
+}
+
+function make(type, name, width, height, outer, layers, options = {}) {
+  return { type, name, width, height, outer, inner: 1.5, gap: 3, showInner: false,
+    corner: 0, color: "#d32822", inverse: false, texture: 0, layers, ...options };
+}
+
+function round(name, purpose, params) {
+  const { diameter, outer, size, spacing, margin, sx, sy, star, starY, title, titleY,
+    titleGap, codeSize, codeGap, codeMargin, showInner = false, inner = 1.5, gap = 3 } = params;
+  return make("circle", name, diameter, diameter, outer, [
+    textLayer("main", "单位名称", companyName, size, { layout: "top", spacing, margin, sx, sy }),
+    symbol(star, starY),
+    textLayer("purpose", "印章名称", purpose, title, { y: titleY, spacing: titleGap }),
+    bottom(codeSize, codeGap, codeMargin),
+  ], { showInner, inner, gap });
+}
+
+function oval(name, title, width, height, size, spacing, initial, showInner, useStar = false) {
+  return make("ellipse", name, width, height, 3.5, [
+    textLayer("main", "单位名称", companyName, size, { layout: "top", margin: 4, spacing, sy: 115 }),
+    symbol(43, -6, useStar ? "star" : "none"),
+    textLayer("number", "中部文字", initial, 13, { font: "arial", y: -3, spacing: 0.6 }),
+    textLayer("purpose", "印章名称", title, 17, { y: useStar ? 26 : 24, spacing: 2 }),
+    bottom(9, 1.7, 4),
+  ], { showInner, gap: 2, inner: 1 });
+}
+
+function square(name, words, width, height, frame, double, purpose = "") {
+  return make("square", name, width, height, frame, [
+    textLayer("main", "印面文字", words, purpose ? 22 : 54,
+      { layout: purpose ? "line" : "grid", y: purpose ? -19 : 0, spacing: 2, font: "calligraphy" }),
+    symbol(40, 0, "none"),
+    textLayer("purpose", "印章名称", purpose, 24, { y: purpose ? 20 : 42, spacing: 2 }),
+    bottom(9, 1, 0, "line", height / 2 - 15, ""),
+  ], { showInner: double, gap: 3, inner: 1.5, corner: 2 });
+}
+
+function privateSeal(name, words, inverse, corner, font, size) {
+  return make("personal", name, 140, 140, 4, [
+    textLayer("main", "姓名印文", words, size, { layout: "grid", spacing: 2, font }),
+    symbol(36, 0, "none"),
+    textLayer("purpose", "题款文字", "", 14, { y: 46 }),
+    bottom(9, 1, 0, "line", 56, ""),
+  ], { corner, inverse, color: "#aa2426", showInner: inverse, inner: 1.5, gap: 2 });
+}
+
+// Each factory owns all its numerical defaults. Switching presets never reuses objects from the editor.
+const factories = {
+  company: () => round("企业公章", "", { diameter: 200, outer: 4, size: 24, spacing: 3.5,
+    margin: 6, sx: 95, sy: 120, star: 76, starY: 0, title: 17, titleY: 48, titleGap: 2,
+    codeSize: 12, codeGap: 2.6, codeMargin: 5 }),
+  contract: () => round("合同专用章", "合同专用章", { diameter: 200, outer: 4, size: 23, spacing: 2.6,
+    margin: 6, sx: 94, sy: 116, star: 62, starY: -7, title: 18, titleY: 46, titleGap: 1.5,
+    codeSize: 11, codeGap: 2, codeMargin: 5 }),
+  finance: () => round("财务专用章", "财务专用章", { diameter: 200, outer: 3.5, size: 21, spacing: 3,
+    margin: 5, sx: 96, sy: 114, star: 58, starY: -9, title: 17, titleY: 41, titleGap: 1,
+    codeSize: 10, codeGap: 1.8, codeMargin: 4, showInner: true, inner: 1.5, gap: 2 }),
+  business: () => round("业务专用章", "业务专用章", { diameter: 200, outer: 3, size: 22, spacing: 2.8,
+    margin: 6, sx: 96, sy: 112, star: 56, starY: -8, title: 18, titleY: 40, titleGap: 2,
+    codeSize: 11, codeGap: 2.2, codeMargin: 5 }),
+  invoice: () => oval("发票专用章", "发票专用章", 200, 150, 19, 2.6, "DEMO000000000001", false),
+  customs: () => oval("报关专用章", "报关专用章", 220, 150, 18, 2.5, "DEMO-2026", true),
+  ovalContract: () => oval("合同专用章", "合同专用章", 210, 160, 19, 2.4, "", false, true),
+  ovalBusiness: () => oval("业务专用章", "业务专用章", 220, 160, 19, 2, "", true, true),
+  legal: () => square("法人章", "林知远印", 140, 140, 5, false),
+  squareFinance: () => square("财务专用章", "山海创意", 200, 120, 3, true, "财务专用章"),
+  receipt: () => square("收讫章", "山海工作室", 180, 112, 3.5, false, "款已收讫"),
+  review: () => square("审核章", "山海创意", 172, 108, 3, true, "审核通过"),
+  personal: () => privateSeal("白文印", "林知远印", true, 8, "calligraphy", 52),
+  redName: () => privateSeal("朱文印", "林知远印", false, 3, "calligraphy", 58),
+  doubleName: () => privateSeal("双字印", "林文", false, 10, "serif", 55),
+  leisure: () => privateSeal("闲章", "山海之间", true, 20, "serif", 49),
 };
 
-const TYPE_LABELS = { circle: "圆形章", ellipse: "椭圆章", square: "方形章", personal: "姓名私章" };
-const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-export function escapeXml(value = "") {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
-  })[character]);
+export const PRESETS = Object.fromEntries(Object.entries(factories).map(([key, factory]) => {
+  const { type, name, width, height } = factory();
+  return [key, { type, name, width, height }];
+}));
+export function preset(key = "company") {
+  if (!Object.hasOwn(factories, key)) throw new Error("未知模板");
+  return { preset: key, ...factories[key]() };
 }
 
-export function validateStampConfig(config) {
+export function limits(c, layer) {
+  const short = Math.min(c.width, c.height);
+  return {
+    size: [1, Math.max(120, c.width, c.height), 0.1], spacing: [-50, 100, 0.1],
+    margin: [-short / 2, short / 2, 0.1], sx: [10, 350, 1], sy: [10, 350, 1],
+    x: [-c.width, c.width, 0.1], y: [-c.height, c.height, 0.1], rotation: [-180, 180, 0.1],
+    outer: [0, short / 5, 0.1], inner: [0, short / 5, 0.1], gap: [0, short / 3, 0.1],
+    corner: [0, short / 2, 0.1], width: [50, 1200, 1], height: [50, 1200, 1], texture: [0, 10, 0.1],
+  };
+}
+
+export function numeric(value, [min, max, step]) {
+  const precision = step === 1 ? 0 : 1;
+  return +Math.min(max, Math.max(min, Number(value))).toFixed(precision);
+}
+
+export function resize(c, width, height, scaleContents) {
+  const rx = width / c.width, ry = height / c.height, ratio = Math.min(width, height) / Math.min(c.width, c.height);
+  c.width = width;
+  c.height = height;
+  const bounds = limits(c);
+  const scaled = (value, key, factor) => numeric(value * (scaleContents ? factor : 1), bounds[key]);
+  for (const key of ["outer", "inner", "gap", "corner"]) c[key] = scaled(c[key], key, ratio);
+  for (const layer of c.layers) {
+    for (const key of ["size", "spacing", "margin", "x", "y"]) {
+      layer[key] = scaled(layer[key], key, key === "x" ? rx : key === "y" ? ry : ratio);
+    }
+  }
+}
+
+const colorRe = /^#[0-9a-f]{6}$/i;
+export function validateStampConfig(c) {
   const errors = {};
-  const primary = String(config.type === "circle" || config.type === "ellipse" ? config.organization : config.personalName || "").trim();
-  if (!primary) errors.primary = "请先填写印章主文字。";
-  if (primary.length > (config.type === "circle" || config.type === "ellipse" ? 24 : 8)) errors.primary = "文字长度超出允许范围。";
-  if (/[\u0000-\u001f\u007f]/.test(primary)) errors.primary = "请移除换行或控制字符。";
-  const code = String(config.securityCode || "");
-  if (code.length > 18) errors.code = "辅助编号最多 18 个字符。";
-  if (/[\u0000-\u001f\u007f]/.test(code)) errors.code = "辅助编号不能包含换行。";
-  if (!COLOR_RE.test(config.color || "")) errors.color = "请选择有效的颜色。";
-  return { valid: Object.keys(errors).length === 0, errors };
-}
-
-function starPoints(cx, cy, outer, inner, points = 5, rotation = -90) {
-  const coordinates = [];
-  for (let index = 0; index < points * 2; index += 1) {
-    const radius = index % 2 === 0 ? outer : inner;
-    const angle = ((rotation + index * 180 / points) * Math.PI) / 180;
-    coordinates.push(`${(cx + Math.cos(angle) * radius).toFixed(2)},${(cy + Math.sin(angle) * radius).toFixed(2)}`);
+  if (!colorRe.test(c.color)) errors.color = "请选择有效的颜色。";
+  if (![c.width, c.height].every(d => Number.isInteger(d) && d >= 50 && d <= 1200))
+    errors.dimensions = "画布尺寸应为 50 至 1200 像素的整数。";
+  if (c.showInner && (c.outer + c.gap + c.inner) * 2 >= Math.min(c.width, c.height) - 4)
+    errors.frame = "边线和间距超出印面，请减小设置。";
+  for (const l of c.layers) {
+    if (l.color && !colorRe.test(l.color)) errors[l.id] = "图层颜色无效。";
+    if (l.visible && (l.kind === "text" || l.symbol === "text")) {
+      if (l.id === "main" && !l.text.trim()) errors.main = "请填写主文字，或隐藏此元素。";
+      if (/[\u0000-\u001f\u007f]/.test(l.text) || [...l.text].length > 64) errors[l.id] = "请使用 64 个字符以内的单行文字。";
+    }
+    if (["size", "spacing", "margin", "sx", "sy", "x", "y", "rotation"].some(k => !Number.isFinite(l[k])))
+      errors[l.id] = "请输入有效数值。";
   }
-  return coordinates.join(" ");
+  return { valid: !Object.keys(errors).length, errors };
 }
-
-function symbolMarkup(symbol, color, size, text, font) {
-  const safeText = escapeXml(text || "印");
-  const common = `fill="${color}"`;
-  if (symbol === "none") return "";
-  if (symbol === "text") return `<text x="256" y="275" text-anchor="middle" font-family="${font}" font-size="${Math.min(size * 0.64, 62)}" font-weight="600" ${common}>${safeText}</text>`;
-  if (symbol === "diamond") return `<path d="M256 ${256-size/2} L${256+size/2} 256 L256 ${256+size/2} L${256-size/2} 256 Z" ${common}/>`;
-  if (symbol === "circle") return `<circle cx="256" cy="256" r="${size / 2}" ${common}/>`;
-  if (symbol === "flower") {
-    return `<g transform="translate(256 256)" ${common}>${Array.from({ length: 6 }, (_, index) => `<ellipse cx="0" cy="${-size * 0.24}" rx="${size * 0.105}" ry="${size * 0.26}" transform="rotate(${index * 60})"/>`).join("")}<circle r="${size * 0.1}"/></g>`;
-  }
-  return `<polygon points="${starPoints(256, 256, size / 2, size * 0.22)}" ${common}/>`;
-}
-
-function textAlongPath(text, pathId, fontSize, color, font, spacing, maxWidth) {
-  const safeText = escapeXml(text);
-  if (!safeText) return "";
-  const estimatedLength = [...String(text)].reduce((total, character) => total + (/^[\x00-\xff]$/.test(character) ? 0.58 : 1), 0) * fontSize + Math.max(0, [...String(text)].length - 1) * spacing;
-  const fittedFontSize = Math.max(13, Math.min(fontSize, fontSize * Math.min(1, maxWidth / Math.max(estimatedLength, 1))));
-  return `<text fill="${color}" font-family="${font}" font-size="${fittedFontSize.toFixed(2)}" font-weight="600" letter-spacing="${spacing}" text-anchor="middle"><textPath href="#${pathId}" startOffset="50%">${safeText}</textPath></text>`;
-}
-
-export function renderStampSvg(config) {
-  const validation = validateStampConfig(config);
-  const color = COLOR_RE.test(config.color || "") ? config.color : "#bd342e";
-  const font = FONT_FAMILIES[config.fontFamily] || FONT_FAMILIES.serif;
-  const size = Math.max(200, Math.min(1200, Number(config.size) || 512));
-  const line = Math.max(2, Math.min(16, Number(config.borderWidth) || 7));
-  const mainText = String(config.type === "circle" || config.type === "ellipse" ? config.organization || "" : config.personalName || "");
-  const name = String(config.stampName || "").trim();
-  const code = String(config.securityCode || "").trim();
-  const textSize = Math.max(13, Math.min(52, Number(config.textSize) || 34));
-  const spacing = Math.max(-2, Math.min(8, Number(config.letterSpacing) || 0));
-  const symbolSize = Math.max(30, Math.min(116, Number(config.symbolSize) || 84));
-  const filter = config.texture && Number(config.textureAmount) > 0
-    ? `<filter id="inkTexture" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.68" numOctaves="2" seed="8" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="${Math.min(3.2, Number(config.textureAmount) * 0.42)}" xChannelSelector="R" yChannelSelector="G"/></filter>`
-    : "";
-  const defs = `<defs>${filter}<path id="circleTop" d="M 74 256 A 182 182 0 0 1 438 256"/><path id="ellipseTop" d="M 73 256 A 183 143 0 0 1 439 256"/></defs>`;
-  const filterAttr = filter ? ' filter="url(#inkTexture)"' : "";
-  let artwork = "";
-
-  if (config.type === "personal") {
-    const backgroundShape = `<rect x="75" y="75" width="362" height="362" rx="${config.personalShape === "rounded" ? 24 : 0}" fill="${color}"/>`;
-    const chars = [...mainText].slice(0, 8);
-    const columns = chars.length > 4 ? 2 : 1;
-    const rows = Math.ceil(chars.length / columns);
-    const cell = Math.min(106, 285 / Math.max(rows, columns));
-    const glyphs = chars.map((character, index) => {
-      const column = Math.floor(index / rows);
-      const row = index % rows;
-      const x = 256 + (column - (columns - 1) / 2) * 112;
-      const y = 256 - ((rows - 1) * 50) + row * 100 + cell * 0.34;
-      return `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font}" font-size="${cell}" font-weight="600" fill="#fffaf0">${escapeXml(character)}</text>`;
-    }).join("");
-    artwork = `<g${filterAttr}>${backgroundShape}<rect x="88" y="88" width="336" height="336" rx="${config.personalShape === "rounded" ? 17 : 0}" fill="none" stroke="#fffaf0" stroke-width="${Math.max(2, line * 0.43)}" opacity=".88"/>${glyphs}</g>`;
-  } else if (config.type === "square") {
-    const secondary = name ? `<text x="256" y="358" text-anchor="middle" font-family="${font}" font-size="${Math.min(25, textSize * 0.66)}" letter-spacing="2" fill="${color}">${escapeXml(name)}</text>` : "";
-    const organization = config.organization ? `<text x="256" y="144" text-anchor="middle" font-family="${font}" font-size="${Math.min(23, textSize * .62)}" letter-spacing="2" fill="${color}">${escapeXml(config.organization)}</text>` : "";
-    artwork = `<g${filterAttr}><rect x="70" y="70" width="372" height="372" rx="2" fill="none" stroke="${color}" stroke-width="${line}"/><rect x="88" y="88" width="336" height="336" rx="1" fill="none" stroke="${color}" stroke-width="${Math.max(2, line * .45)}"/>${organization}<text x="256" y="286" text-anchor="middle" font-family="${font}" font-size="${Math.min(112, textSize * (mainText.length > 3 ? 1.25 : 1.7))}" font-weight="600" letter-spacing="4" fill="${color}">${escapeXml(mainText)}</text>${secondary}</g>`;
-  } else if (config.type === "ellipse") {
-    const company = textAlongPath(mainText, "ellipseTop", textSize, color, font, spacing, 500);
-    const stampName = name ? `<text x="256" y="340" text-anchor="middle" font-family="${font}" font-size="${Math.min(34, textSize * .88)}" font-weight="600" letter-spacing="2" fill="${color}">${escapeXml(name)}</text>` : "";
-    const auxiliary = code ? `<text x="256" y="386" text-anchor="middle" font-family="${font}" font-size="18" letter-spacing="2" fill="${color}">${escapeXml(code)}</text>` : "";
-    artwork = `<g${filterAttr}><ellipse cx="256" cy="256" rx="207" ry="164" fill="none" stroke="${color}" stroke-width="${line}"/><ellipse cx="256" cy="256" rx="186" ry="143" fill="none" stroke="${color}" stroke-width="${Math.max(2,line*.52)}"/><path d="M 73 256 A 183 143 0 0 1 439 256" id="ellipse-arc-text-path" fill="none" stroke="none"/>${company}${symbolMarkup(config.centerSymbol, color, symbolSize, config.centerText, font)}${stampName}${auxiliary}</g>`;
-  } else {
-    const company = textAlongPath(mainText, "circleTop", textSize, color, font, spacing, 560);
-    const stampName = name ? `<text x="256" y="355" text-anchor="middle" font-family="${font}" font-size="${Math.min(34, textSize * .88)}" font-weight="600" letter-spacing="2" fill="${color}">${escapeXml(name)}</text>` : "";
-    const auxiliary = code ? `<text x="256" y="405" text-anchor="middle" font-family="${font}" font-size="17" letter-spacing="2" fill="${color}">${escapeXml(code)}</text>` : "";
-    artwork = `<g${filterAttr}><circle cx="256" cy="256" r="215" fill="none" stroke="${color}" stroke-width="${line}"/><circle cx="256" cy="256" r="190" fill="none" stroke="${color}" stroke-width="${Math.max(2,line*.54)}"/><path d="M 74 256 A 182 182 0 0 1 438 256" id="circle-arc-text-path" fill="none" stroke="none"/>${company}${symbolMarkup(config.centerSymbol, color, symbolSize, config.centerText, font)}${stampName}${auxiliary}</g>`;
-  }
-
-  const label = `${TYPE_LABELS[config.type] || "印章"} ${mainText || "未填写文字"}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512" role="img" aria-label="${escapeXml(label)}">${defs}${artwork}</svg>`;
-  return { svg, valid: validation.valid, errors: validation.errors, size, label };
-}
-
-export const DEFAULT_CONFIG = Object.freeze({
-  type: "circle", organization: "山海创意工作室", personalName: "林文", stampName: "创意设计", securityCode: "",
-  centerSymbol: "star", centerText: "印", color: "#bd342e", fontFamily: "serif", textSize: 34,
-  letterSpacing: 1, size: 512, borderWidth: 7, texture: true, textureAmount: 2, symbolSize: 84,
-});

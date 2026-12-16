@@ -30,12 +30,23 @@ jobs:
           node-version: 24
       - name: Run tests
         run: npm test
+      - name: Test the editor with offline fixtures
+        run: |
+          npm ci --ignore-scripts
+          npm run test:ui
+      - name: Save desktop and mobile test previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-previews
+          path: test-results/*.png
+          retention-days: 3
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Prepare static site
         run: |
           mkdir public
-          cp index.html styles.css app.js stamp.js public/
+          cp index.html styles.css app.js stamp.js renderer.js public/
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

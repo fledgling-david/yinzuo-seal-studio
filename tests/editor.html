@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>印作 · 编辑器回归测试</title>
+    <style>
+      body { margin: 1.5rem auto; padding: 0 1rem; max-width: 78rem; background: #fcfbf7; color: #262724; font: 15px/1.6 system-ui, sans-serif; }
+      h1 { font-size: 1.45rem; margin: 0; }
+      p { margin: .5rem 0; }
+      output { display: block; font-weight: 700; font-size: 1.1rem; }
+      ol { padding-left: 1.8rem; }
+      li { padding: .2rem; overflow-wrap: anywhere; }
+      [data-result="pass"] { color: #166347; }
+      [data-result="fail"] { color: #a41924; }
+      section { overflow: auto; border: 1px solid #deddd8; }
+      iframe { display: block; border: 0; }
+    </style>
+    <script type="module" src="./editor.js"></script>
+  </head>
+  <body>
+    <h1>印作 · 编辑器回归测试</h1>
+    <p>刷新本页即可重新测试。文件仅在内存中检查，不会下载到磁盘。</p>
+    <output id="summary" aria-live="polite">正在加载编辑器…</output>
+    <ol id="results"></ol>
+    <section aria-label="被测页面">
+      <iframe title="印章编辑器" width="1220" height="860" sandbox="allow-scripts allow-same-origin"></iframe>
+    </section>
+  </body>
+</html>

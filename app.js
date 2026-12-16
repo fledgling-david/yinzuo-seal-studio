@@ -1,258 +1,587 @@
-import { DEFAULT_CONFIG, renderStampSvg, validateStampConfig } from "./stamp.js";
+import { TYPES, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
+  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=2";
 
-const $ = (selector) => document.querySelector(selector);
-const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { ...DEFAULT_CONFIG };
-const labels = { circle: "圆形章", ellipse: "椭圆章", square: "方形章", personal: "姓名私章" };
-const colorLabels = { "#bd342e": "朱砂红", "#9d252a": "枣泥红", "#354e79": "靛蓝", "#343431": "墨黑" };
-
-const presets = {
-  custom: {},
-  company: { ...DEFAULT_CONFIG, type: "circle", organization: "山海创意工作室", stampName: "", securityCode: "", centerSymbol: "star", color: "#bd342e", texture: false },
-  contract: { ...DEFAULT_CONFIG, type: "circle", organization: "山海创意工作室", stampName: "合同专用章", securityCode: "", centerSymbol: "star", color: "#bd342e", texture: false },
-  finance: { ...DEFAULT_CONFIG, type: "circle", organization: "木棉设计事务所", stampName: "财务专用章", securityCode: "DEMO-2026", centerSymbol: "star", color: "#9d252a", texture: true, textureAmount: 3 },
-  invoice: { ...DEFAULT_CONFIG, type: "ellipse", organization: "澄海创意用品社", stampName: "票据专用章", securityCode: "DEMO-2026", centerSymbol: "none", color: "#bd342e", texture: false },
-  legal: { ...DEFAULT_CONFIG, type: "square", organization: "", personalName: "林文", stampName: "", securityCode: "", centerSymbol: "none", color: "#bd342e", texture: false },
-  personal: { ...DEFAULT_CONFIG, type: "personal", organization: "", personalName: "林文", stampName: "", securityCode: "", centerSymbol: "none", color: "#bd342e", texture: true, textureAmount: 1 },
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const paths = {
+  undo: "M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2",
+  redo: "m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2",
+  reset: "M3 11a9 9 0 1 1 2 7M3 4v7h7",
+  help: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9a2.6 2.6 0 1 1 4 2.2c-1.1.6-1.5 1.3-1.5 2.4M12 17h.01",
+  vector: "M4 4h4v4H4zM16 4h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4zM8 6h8M8 18h8M6 8v8M18 8v8",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  down: "m6 9 6 6 6-6", plus: "M5 12h14m-7-7v14", minus: "M5 12h14", close: "M6 6l12 12M6 18 18 6",
+  guides: "M12 2v20M2 12h20M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
+  check: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18",
+  fit: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+  copy: "M9 9h11v12H9zM15 6V3H4v12h2",
+  move: "M12 2v20m-3-17 3-3 3 3m-6 14 3 3 3-3M2 12h20m-17-3-3 3 3 3m14-6 3 3-3 3",
+  shield: "m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 12l3 3 5-6",
+  eye: "M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  hidden: "M3 3l18 18M10 5q7-1 12 7l-3 4M6 6l-4 6q6 9 14 6",
+  text: "M5 8V5h14v3M12 5v14m-4 0h8", star: "m12 2 3.1 6.5 7 1-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-1z",
+  arc: "M2 16Q12 -2 22 16M9 20h6M12 12v8",
+  code: "M5 8h15M4 16h15M10 3 7 21M17 3l-3 18",
+  tick: "M5 12l5 5L20 7", trash: "M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7",
+  circle: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0", ellipse: "M22 12a10 7 0 1 1-20 0 10 7 0 1 1 20 0",
+  square: "M4 4h16v16H4z", personal: "M3 6q0-3 3-3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3zM10 7 7 8v8l3-1M7 12h3M13 17V7h4v8h-2",
 };
-
-function countText(value) { return [...String(value)].length; }
-
-function configFromControls() {
-  return {
-    ...state,
-    organization: $("#organization").value.trim(),
-    personalName: $("#personalName").value.trim(),
-    stampName: $("#stampName").value.trim(),
-    securityCode: $("#securityCode").value.trim(),
-    centerSymbol: $("#centerSymbol").value,
-    centerText: $("#centerText").value.trim() || "印",
-    fontFamily: $("#fontFamily").value,
-    textSize: Number($("#textSize").value),
-    letterSpacing: Number($("#letterSpacing").value),
-    size: Number($("#stampSize").value),
-    borderWidth: Number($("#borderWidth").value),
-    texture: $("#textureToggle").checked,
-    textureAmount: Number($("#textureAmount").value),
-  };
+function icon(type) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="${paths[type]}"/></svg>`;
 }
-
-function setInputValue(selector, value) {
-  const element = $(selector);
-  if (element) element.value = value;
+$$("[data-icon]").forEach(el => el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon)));
+const els = {
+  board: $("#stampArtboard"), paper: $("#paper"), viewport: $("#viewport"), fields: $("#fields"),
+  layers: $("#layers"), props: $("#properties"), library: $("#library"), types: $(".types"), presets: $(".templates"),
+};
+const narrow = matchMedia("(max-width: 920px)");
+let design = preset(), selected = "main", panel = "element", multiplier = 1, zoom = null;
+let scaleContents = true, lastTexture = 4, drag = null, toastTimeout;
+const undoStack = [], redoStack = [];
+const active = () => design.layers.find(l => l.id === selected) ?? design.layers[0];
+const snapshot = () => JSON.stringify({design, selected, panel});
+let previousInput = null;
+function remember(before, input = null) {
+  if (before === snapshot()) return;
+  if (!input || previousInput !== input) {
+    undoStack.push(before);
+    if (undoStack.length > 100) undoStack.shift();
+  }
+  previousInput = input;
+  redoStack.length = 0;
+  updateHistory();
 }
-
-function setType(type) {
-  state.type = type;
-  $$(".type-option").forEach((button) => {
-    const active = button.dataset.type === type;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  $("#organizationField").classList.toggle("hidden", type === "square" || type === "personal");
-  $("#personalField").classList.toggle("hidden", type === "circle" || type === "ellipse");
-  $("#centerField").classList.toggle("hidden", type === "square" || type === "personal");
-  $("#centerTextField").classList.toggle("hidden", type === "square" || type === "personal" || $("#centerSymbol").value !== "text");
-  $("#codeField").classList.toggle("hidden", type === "personal");
-  $("#letterSpacingField").classList.toggle("hidden", type === "square" || type === "personal");
-  $("#organizationHint").textContent = type === "ellipse" ? "沿椭圆上弧排列，建议 4–16 个汉字" : "弧形排列，建议 4–16 个汉字";
-  $("#personalName").maxLength = type === "square" ? 6 : 8;
+function updateHistory() {
+  $("#undo").disabled = !undoStack.length;
+  $("#redo").disabled = !redoStack.length;
 }
-
-function showValidation(config) {
-  const { errors } = validateStampConfig(config);
-  const primaryError = errors.primary || "";
-  const usePersonal = config.type === "square" || config.type === "personal";
-  $("#organizationError").textContent = usePersonal ? "" : primaryError;
-  $("#personalError").textContent = usePersonal ? primaryError : "";
-  $("#codeError").textContent = errors.code || "";
-  $("#organization").setAttribute("aria-invalid", String(!usePersonal && Boolean(primaryError)));
-  $("#personalName").setAttribute("aria-invalid", String(usePersonal && Boolean(primaryError)));
-  const isValid = Object.keys(errors).length === 0;
-  $("#downloadPng").disabled = !isValid;
-  $("#downloadSvg").disabled = !isValid;
-  $("#downloadPng").setAttribute("aria-disabled", String(!isValid));
-  $("#downloadSvg").setAttribute("aria-disabled", String(!isValid));
+function restore(from, to) {
+  if (!from.length) return;
+  previousInput = null;
+  to.push(snapshot());
+  const old = design;
+  ({design, selected, panel} = JSON.parse(from.pop()));
+  if (old.width !== design.width || old.height !== design.height) zoom = null;
+  refreshAll();
 }
-
-function updateRangeFill(input) {
-  const min = Number(input.min);
-  const max = Number(input.max);
-  const percent = ((Number(input.value) - min) / (max - min)) * 100;
-  input.style.background = `linear-gradient(90deg, #bd746b ${percent}%, #e7e3dc ${percent}%)`;
+function notify(message, ms = 2400) {
+  clearTimeout(toastTimeout);
+  $("#message").hidden = false;
+  $("#message").textContent = message;
+  toastTimeout = setTimeout(() => { $("#message").hidden = true; }, ms);
 }
-
-function syncOutputs(config) {
-  $("#organizationCount").textContent = `${countText($("#organization").value)} / 24`;
-  $("#personalCount").textContent = `${countText($("#personalName").value)} / ${$("#personalName").maxLength}`;
-  $("#codeCount").textContent = `${countText($("#securityCode").value)} / 18`;
-  $("#textSizeValue").textContent = config.textSize;
-  $("#letterSpacingValue").textContent = config.letterSpacing;
-  $("#stampSizeValue").textContent = config.size;
-  $("#borderWidthValue").textContent = config.borderWidth;
-  $("#textureValue").textContent = config.textureAmount;
-  $("#previewSizeLabel").textContent = `${config.size} × ${config.size} px`;
-  ["#textSize", "#letterSpacing", "#stampSize", "#borderWidth", "#textureAmount"].forEach((selector) => updateRangeFill($(selector)));
+function options(values, current) {
+  return Object.entries(values).map(([k,v]) => `<option value="${k}" ${k === current ? "selected" : ""}>${v}</option>`).join("");
 }
-
-function refresh() {
-  const config = configFromControls();
-  Object.assign(state, config);
-  setType(config.type);
-  const { svg, label } = renderStampSvg(config);
-  $("#stampPreview").outerHTML = svg.replace("<svg ", '<svg id="stampPreview" ');
-  const title = config.type === "circle" || config.type === "ellipse" ? config.organization : config.personalName;
-  $("#summaryTitle").textContent = title || "尚未填写文字";
-  $("#summaryType").textContent = labels[config.type];
-  $("#stampPreview").setAttribute("aria-label", label);
-  syncOutputs(config);
-  showValidation(config);
-  $("#exportStatus").textContent = "";
+function loadPreset(key) {
+  const before = snapshot();
+  design = preset(key);
+  selected = "main";
+  zoom = null;
+  if (panel !== "template" || !narrow.matches) panel = "element";
+  remember(before);
+  refreshAll();
 }
-
-function applyConfig(config) {
-  Object.assign(state, config);
-  setInputValue("#organization", config.organization ?? "");
-  setInputValue("#personalName", config.personalName ?? "");
-  setInputValue("#stampName", config.stampName ?? "");
-  setInputValue("#securityCode", config.securityCode ?? "");
-  setInputValue("#centerSymbol", config.centerSymbol ?? "star");
-  setInputValue("#centerText", config.centerText ?? "印");
-  setInputValue("#fontFamily", config.fontFamily ?? "serif");
-  setInputValue("#textSize", config.textSize ?? 34);
-  setInputValue("#letterSpacing", config.letterSpacing ?? 1);
-  setInputValue("#stampSize", config.size ?? 512);
-  setInputValue("#borderWidth", config.borderWidth ?? 7);
-  setInputValue("#textureToggle", Boolean(config.texture));
-  setInputValue("#textureAmount", config.textureAmount ?? 2);
-  $("#textureToggle").checked = Boolean(config.texture);
-  $("#customColor").value = config.color ?? "#bd342e";
-  $(".swatch.is-active")?.classList.remove("is-active");
-  $$(".swatch").forEach((button) => {
-    const active = button.dataset.color.toLowerCase() === String(config.color ?? "#bd342e").toLowerCase();
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  $("#colorName").textContent = colorLabels[String(config.color ?? "#bd342e").toLowerCase()] || "自定义";
-  $("#presetSelect").value = config._preset ?? "custom";
-  setType(config.type ?? "circle");
-  refresh();
+function drawLibrary() {
+  $("#types").innerHTML = Object.entries(TYPES).map(([type, label]) =>
+    `<button class="type-option" data-type="${type}" aria-pressed="${design.type === type}">${icon(type)}${label}</button>`).join("");
+  $("#presets").innerHTML = Object.entries(PRESETS).filter(([,p]) => p.type === design.type).map(([k,p]) => {
+    const miniature = renderStampSvg(preset(k), {prefix:"mini-" + k}).svg;
+    return `<button class="preset" data-preset="${k}" aria-label="${p.name}" aria-pressed="${design.preset === k}" title="${p.name} · ${p.width} × ${p.height} px">
+      <span class="miniature" aria-hidden="true">${miniature}</span><span>${p.name}</span><i>${icon("tick")}</i></button>`;
+  }).join("");
 }
-
-function safeFilename(config) {
-  const name = (config.type === "circle" || config.type === "ellipse" ? config.organization : config.personalName)
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "")
-    .slice(0, 24) || "seal-design";
-  return `${name}-${labels[config.type] || "印章"}`;
+function layerIcon(l) {
+  return l.kind === "symbol" ? "star" : l.id === "code" ? "code" : l.layout === "top" ? "arc" : "text";
 }
-
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function exportPng() {
-  const config = configFromControls();
-  if (!validateStampConfig(config).valid) return;
-  const { svg, size } = renderStampSvg(config);
-  const imageUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-  try {
-    const image = new Image();
-    image.decoding = "async";
-    image.src = imageUrl;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext("2d", { alpha: true });
-    context.clearRect(0, 0, size, size);
-    context.drawImage(image, 0, 0, size, size);
-    const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("PNG 编码失败")), "image/png"));
-    downloadBlob(blob, `${safeFilename(config)}.png`);
-    $("#exportStatus").textContent = `PNG 图稿已导出，尺寸 ${size} × ${size} px。`;
-  } catch {
-    $("#exportStatus").textContent = "导出失败，请重试或改用 SVG 格式。";
-    $("#exportStatus").style.color = "#ad352d";
-  } finally {
-    URL.revokeObjectURL(imageUrl);
+function drawLayers() {
+  els.layers.innerHTML = design.layers.map(l => {
+    const name = escapeXml(l.label);
+    return `<div class="layer" data-selected="${l.id === selected && panel === "element"}">
+      <button class="layer-select" aria-pressed="${l.id === selected && panel === "element"}" data-id="${l.id}">${icon(layerIcon(l))}<span>${name}</span></button>
+      <button data-id="${l.id}" class="layer-eye icon-btn" aria-label="${l.visible ? "隐藏" : "显示"}${name}" title="${l.visible ? "隐藏" : "显示"}${name}" aria-pressed="${l.visible}">${icon(l.visible ? "eye" : "hidden")}</button>
+    </div>`;
+  }).join("");
+  $("#addLayer").disabled = design.layers.length >= 16;
+  if (narrow.matches && panel === "element") {
+    const btn = $('.layer-select[aria-pressed=true]');
+    els.layers.scrollLeft = Math.max(0, btn.parentElement.offsetLeft - els.layers.offsetLeft - 15);
   }
 }
-
-function exportSvg() {
-  const config = configFromControls();
-  if (!validateStampConfig(config).valid) return;
-  const { svg } = renderStampSvg(config);
-  downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `${safeFilename(config)}.svg`);
-  $("#exportStatus").style.color = "";
-  $("#exportStatus").textContent = "SVG 矢量图稿已导出。";
+function selectLayer(id, scroll = true) {
+  if (!design.layers.some(l => l.id === id)) return;
+  previousInput = null;
+  panel = "element";
+  selected = id;
+  drawProperties(scroll);
+  markSelection();
+}
+function markSelection() {
+  $$("#stampPreview [data-layer]").forEach(g => g.classList.toggle("current", panel === "element" && g.dataset.layer === selected));
+}
+function changePanel(next) {
+  panel = next;
+  previousInput = null;
+  drawProperties();
+  markSelection();
+}
+function pair(key, label, v, unit = "px") {
+  const [min,max,step] = limits(design, active())[key];
+  const data = `data-key="${key}" min="${min}" max="${max}" step="${step}" value="${v}"`;
+  return `<div class="pair"><label for="num-${key}">${label}</label>
+    <input type="range" ${data} aria-label="${label}滑块">
+    <div class="numeric"><input type="number" id="num-${key}" ${data} aria-label="${label}" inputmode="decimal"><span>${unit}</span></div></div>`;
+}
+const toggle = (id, label, enabled) => `<label class="toggle"><input type="checkbox" id="${id}" ${enabled ? "checked" : ""}>${label}</label>`;
+function elementEditor(l) {
+  const shape = l.kind === "symbol";
+  const isText = !shape || l.symbol === "text";
+  const custom = l.id.startsWith("extra");
+  return `<section>
+    <div class="heading"><h2>${icon(layerIcon(l))}${escapeXml(l.label)}</h2>
+      ${custom ? '<button id="removeLayer" class="link">' + icon("trash") + '删除</button>' :
+      '<button class="subtle" id="resetLayer">' + icon("reset") + '还原此项</button>'}</div>
+    ${!l.visible ? '<button class="notice" id="reveal">此元素已隐藏，点击显示</button>' : ""}
+    ${shape ? '<label class="stack">图案类型<select id="centerSymbol">' + options(SYMBOLS,l.symbol) + '</select></label>' : ""}
+    ${isText ? `<div class="text-field"><input id="layerText" value="${escapeXml(l.text)}" maxlength="64" autocomplete="off" aria-label="${escapeXml(l.label)}内容" placeholder="输入${escapeXml(l.label)}"><small id="count"></small></div>
+      <div class="two-fields">
+        <label>字体<select id="fontFamily">${options(FONTS,l.font)}</select></label>
+        <label>排列方式<select id="layout">${options(LAYOUTS,l.layout)}</select></label>
+      </div>` : ""}
+    <div class="style-row">${isText ? toggle("bold","加粗",l.bold) : ""}
+      <label class="layer-color"><input id="layerColor" type="color" value="${l.color || design.color}" aria-label="当前元素颜色">独立颜色</label>
+      <button class="subtle" id="followInk" ${l.color ? "" : "disabled"}>${l.color ? "恢复跟随" : "跟随印色"}</button>
+    </div>
+  </section>
+  <section>
+    <h3>${isText ? "文字排版" : "图案大小"}</h3>
+    ${pair("size", isText ? "字号" : "图案尺寸", l.size)}
+    ${isText ? pair("spacing","字间距",l.spacing) + pair("margin","边距",l.margin) : ""}
+    ${pair("sy","垂直缩放",l.sy,"%")}${pair("sx","水平缩放",l.sx,"%")}
+    <p id="fitNote" class="tip" hidden>当前文字较长，已等比缩排以适应印面。</p>
+  </section>
+  <section>
+    <div class="heading"><h3>位置定位</h3><button id="origin" class="subtle">${icon("guides")}偏移归零</button></div>
+    ${pair("x","水平 X",l.x)}${pair("y","垂直 Y",l.y)}${pair("rotation","旋转角度",l.rotation,"°")}
+    <p class="tip">点选印面元素后，按方向键移动 1 px，按住 Shift 移动 10 px。</p>
+  </section>`;
+}
+function borderEditor() {
+  return `<section>
+    <div class="heading"><h2>边线设置</h2><button class="subtle" id="resetBorder">${icon("reset")}还原边线</button></div>
+    ${pair("outer","外边线",design.outer)}
+    ${["personal","square"].includes(design.type) ? pair("corner","圆角半径",design.corner) : ""}
+    <p class="tip">外边线设为 0 可隐藏外框。</p>
+    </section><section>
+    ${toggle("showInner","显示内边线",design.showInner)}
+    <fieldset ${design.showInner ? "" : "disabled"}>
+      ${pair("inner","内边线",design.inner)}${pair("gap","边线间距",design.gap)}
+    </fieldset>
+    <p class="tip">间距是两条边线之间的留白。关闭内边线会保留它的参数。</p>
+    </section>`;
+}
+function canvasEditor() {
+  return `<section><h2>画布尺寸</h2>
+    ${pair("width",design.type === "circle" ? "直径" : "宽度",design.width)}
+    ${design.type !== "circle" ? pair("height","高度",design.height) : ""}
+    ${toggle("scaleContents","等比缩放印面内容", scaleContents)}
+    <p class="tip">导出尺寸与画布一致，也可在 PNG 旁选择放大倍率。</p>
+    </section><section><h3>印色与印迹</h3>
+    <div class="color-input"><label for="hex">全局印色</label><input type="color" id="inkPick" aria-label="全局印色" value="${design.color}"><input type="text" id="hex" maxlength="7" aria-label="印色色值" value="${design.color}"></div>
+    ${toggle("inverse","白文（镂空文字）", design.inverse)}
+    ${pair("texture","做旧程度",design.texture,"")}
+    <p class="tip">设置了独立颜色的元素不跟随全局印色，白文状态下仍保留自身颜色。</p></section>`;
+}
+function drawProperties(scroll = true) {
+  if (!narrow.matches && panel === "template") panel = "element";
+  if (narrow.matches) {
+    $("#mobileTemplates").append(els.types, els.presets);
+    $("#mobileLayers").append($(".layers"));
+  } else {
+    $(".library-content").append(els.types, els.presets, $(".layers"));
+  }
+  $("#mobileTemplates").hidden = panel !== "template";
+  $("#mobileLayers").hidden = panel !== "element";
+  $$("[data-panel]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.panel === panel)));
+  els.fields.innerHTML = panel === "element" ? elementEditor(active()) :
+    panel === "border" ? borderEditor() : panel === "canvas" ? canvasEditor() : "";
+  drawLayers();
+  syncControls();
+  if (scroll) els.props.scrollTop = 0;
+}
+function syncControls(skip) {
+  const target = panel === "element" ? active() : design;
+  const bounds = limits(design, active());
+  $$("[data-key]", els.fields).forEach(input => {
+    const key = input.dataset.key;
+    if (input !== skip) {
+      [input.min,input.max,input.step] = bounds[key];
+      input.value = target[key];
+    }
+    if (input.type === "range") input.style.setProperty("--progress", 100 * (input.valueAsNumber - Number(input.min)) / (input.max - input.min) + "%");
+  });
+  if ($("#count")) $("#count").textContent = [...active().text].length + "/64";
+}
+function inkControls() {
+  $("#customColor").value = design.color;
+  $("#inkValue").textContent = design.color.toUpperCase();
+  $("#textureToggle").checked = design.texture > 0;
+  $$(".swatch").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.color === design.color)));
+  if ($("#inkPick")) $("#inkPick").value = design.color;
+  if ($("#hex") && document.activeElement !== $("#hex")) $("#hex").value = design.color;
+  if ($("#layerColor")) $("#layerColor").value = active().color || design.color;
+}
+function sizeArtboard() {
+  const {clientWidth:w,clientHeight:h} = els.viewport;
+  if (!w || !h) return;
+  const fit = Math.max(0.01, Math.min((w - 56) / design.width, (h - 52) / design.height,
+    (narrow.matches ? 360 : 480) / Math.max(design.width,design.height)));
+  const actual = zoom || Math.floor(fit * 100) / 100;
+  els.paper.style.width = design.width * actual + "px";
+  els.paper.style.height = design.height * actual + "px";
+  $("#zoom").textContent = Math.round(actual * 100) + "%";
+  $("#zoomOut").disabled = actual <= 0.05;
+  $("#zoomIn").disabled = actual >= 6;
+}
+function setZoom(delta) {
+  const current = els.paper.clientWidth / design.width;
+  zoom = delta ? Math.max(0.05,Math.min(6, current * (delta > 0 ? 1.2 : 1 / 1.2))) : null;
+  sizeArtboard();
+  els.viewport.scrollLeft = (els.viewport.scrollWidth - els.viewport.clientWidth) / 2;
+  els.viewport.scrollTop = (els.viewport.scrollHeight - els.viewport.clientHeight) / 2;
+}
+function drawPreview() {
+  const result = renderStampSvg(design, { edit:true, prefix:"preview" });
+  els.board.innerHTML = result.svg.replace("<svg ", '<svg id="stampPreview" ');
+  markSelection();
+  if ($("#fitNote")) $("#fitNote").hidden = !result.fitted.includes(selected);
+  $("#sheetName").textContent = design.name;
+  $("#previewSizeLabel").textContent = design.width + " × " + design.height + " px";
+  $("#templateSize").textContent = TYPES[design.type];
+  sizeArtboard();
+  inkControls();
+  const validation = validateStampConfig(design);
+  const error = Object.values(validation.errors)[0];
+  $("#validation").textContent = error || "";
+  $("#validation").hidden = !error;
+  $("#layerText")?.setAttribute("aria-invalid", String(Boolean(validation.errors[selected])));
+  for (const button of [$("#downloadPng"), $("#downloadSvg"), $("#copyUri")]) {
+    button.disabled = !validation.valid;
+    button.title = error || button.getAttribute("aria-label") || "";
+  }
+  $("#outputSize").textContent = design.width * multiplier + " × " + design.height * multiplier + " px · 透明背景";
+}
+function refreshAll() {
+  drawLibrary();
+  drawProperties();
+  drawPreview();
+  updateHistory();
+}
+function mutate(action, scroll = false) {
+  const before = snapshot();
+  action();
+  remember(before);
+  drawProperties(scroll);
+  drawPreview();
 }
 
-function bindEvents() {
-  $$(".type-option").forEach((button) => button.addEventListener("click", () => {
-    $("#presetSelect").value = "custom";
-    setType(button.dataset.type);
-    refresh();
-  }));
-  $("#presetSelect").addEventListener("change", (event) => {
-    const preset = presets[event.target.value];
-    if (preset && event.target.value !== "custom") applyConfig({ ...preset, _preset: event.target.value });
-  });
-  ["#organization", "#personalName", "#stampName", "#securityCode", "#centerText"].forEach((selector) => {
-    $(selector).addEventListener("input", (event) => {
-      const cursor = event.target.selectionStart;
-      const cleaned = event.target.value.replace(/[\u0000-\u001f\u007f]/g, "");
-      if (cleaned !== event.target.value) {
-        event.target.value = cleaned;
-        event.target.setSelectionRange(Math.max(0, cursor - 1), Math.max(0, cursor - 1));
-      }
-      $("#presetSelect").value = "custom";
-      refresh();
-    });
-  });
-  ["#centerSymbol", "#fontFamily", "#textSize", "#letterSpacing", "#stampSize", "#borderWidth", "#textureToggle", "#textureAmount"].forEach((selector) => {
-    $(selector).addEventListener("input", () => {
-      $("#presetSelect").value = "custom";
-      refresh();
-    });
-    $(selector).addEventListener("change", () => {
-      $("#presetSelect").value = "custom";
-      refresh();
-    });
-  });
-  $("#centerSymbol").addEventListener("change", () => $("#centerTextField").classList.toggle("hidden", $("#centerSymbol").value !== "text"));
-  $$(".swatch").forEach((button) => button.addEventListener("click", () => {
-    state.color = button.dataset.color;
-    $$(".swatch").forEach((item) => {
-      const active = item === button;
-      item.classList.toggle("is-active", active);
-      item.setAttribute("aria-pressed", String(active));
-    });
-    $("#customColor").value = button.dataset.color;
-    $("#colorName").textContent = colorLabels[button.dataset.color.toLowerCase()];
-    $("#presetSelect").value = "custom";
-    refresh();
-  }));
-  $("#customColor").addEventListener("input", (event) => {
-    state.color = event.target.value;
-    $$(".swatch").forEach((button) => {
-      const active = button.dataset.color.toLowerCase() === state.color.toLowerCase();
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
-    $("#colorName").textContent = colorLabels[state.color.toLowerCase()] || "自定义";
-    $("#presetSelect").value = "custom";
-    refresh();
-  });
-  $("#downloadPng").addEventListener("click", exportPng);
-  $("#downloadSvg").addEventListener("click", exportSvg);
-  $("#resetButton").addEventListener("click", () => applyConfig({ ...DEFAULT_CONFIG, _preset: "custom" }));
+function initialAtCurrentSize() {
+  const initial = preset(design.preset);
+  resize(initial, design.width, design.height, true);
+  return initial;
 }
 
-bindEvents();
-applyConfig({ ...DEFAULT_CONFIG });
+function addText() {
+  if (design.layers.length >= 16) return;
+  let i = 1;
+  while (design.layers.some(l => l.id === "extra" + i)) i++;
+  mutate(() => {
+    selected = "extra" + i;
+    const size = Math.max(6, Math.round(Math.min(design.width, design.height) * 0.085));
+    design.layers.push(textLayer(selected, "附加文字 " + i, "新增文字", size, {y: size * 2}));
+    panel = "element";
+  }, true);
+  $("#layerText").select();
+  if (!narrow.matches) els.library.scrollTop = els.library.scrollHeight;
+}
+function setInk(color) {
+  if (!/^#[a-f0-9]{6}$/i.test(color)) return false;
+  design.color = color.toLowerCase();
+  return true;
+}
+function chooseScale(scale) {
+  multiplier = scale;
+  $$("[data-scale]").forEach(btn => btn.setAttribute("aria-pressed", String(+btn.dataset.scale === scale)));
+  $("#outputSize").textContent = design.width * multiplier + " × " + design.height * multiplier + " px · 透明背景";
+}
+$("#swatches").innerHTML = Object.entries(INKS).map(([color, label]) =>
+  '<button class="swatch" data-color="' + color + '" style="--ink:' + color + '" title="' + label + '" aria-label="' + label + '"></button>').join("");
+$("#scales").innerHTML = [1,2,4].map(n => '<button data-scale="' + n + '">' + n + '×</button>').join("");
+chooseScale(1);
+const menu = $("#exportMenu");
+function toggleMenu(show) {
+  if (menu.togglePopover) menu.togglePopover(show);
+  else menu.hidden = !show;
+  $("#exportOptions").setAttribute("aria-expanded", String(show));
+}
+if (!menu.togglePopover) menu.hidden = true;
+menu.addEventListener("toggle", e => $("#exportOptions").setAttribute("aria-expanded", String(e.newState === "open")));
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!menu.togglePopover && !e.target.closest(".export")) toggleMenu(false);
+  if (!b || b.disabled) return;
+  const { type, preset: key, id, panel: next, color, scale } = b.dataset;
+  if (type) {
+    if (design.type !== type) loadPreset(Object.keys(PRESETS).find(k => PRESETS[k].type === type));
+  } else if (key) loadPreset(key);
+  else if (id && b.classList.contains("layer-select")) selectLayer(id);
+  else if (id && b.classList.contains("layer-eye")) mutate(() => {
+    const l = design.layers.find(l => l.id === id);
+    l.visible = !l.visible;
+  });
+  else if (next) changePanel(next);
+  else if (color) mutate(() => setInk(color));
+  else if (scale) chooseScale(+scale);
+  else switch (b.id) {
+    case "previewSizeLabel": changePanel("canvas"); break;
+    case "undo": restore(undoStack, redoStack); break;
+    case "redo": restore(redoStack, undoStack); break;
+    case "resetButton": loadPreset(design.preset); break;
+    case "addLayer": addText(); break;
+    case "removeLayer":
+      mutate(() => {
+        design.layers = design.layers.filter(l => l.id !== selected);
+        selected = "main";
+      }, true);
+      break;
+    case "resetLayer":
+      mutate(() => {
+        const index = design.layers.findIndex(l => l.id === selected);
+        design.layers[index] = initialAtCurrentSize().layers.find(l => l.id === selected);
+      });
+      break;
+    case "resetBorder":
+      mutate(() => {
+        const initial = initialAtCurrentSize();
+        for (const k of ["outer","inner","gap","showInner","corner"]) design[k] = initial[k];
+      });
+      break;
+    case "reveal": mutate(() => { active().visible = true; }); break;
+    case "followInk": mutate(() => { active().color = ""; }); break;
+    case "origin": mutate(() => { active().x = active().y = 0; }); break;
+    case "guides":
+    case "checkers": {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", String(on));
+      if (b.id === "guides") $(".center-guides").hidden = !on;
+      else els.paper.classList.toggle("checker", on);
+      break;
+    }
+    case "zoomIn": setZoom(1); break;
+    case "zoomOut": setZoom(-1); break;
+    case "zoom":
+    case "fit": setZoom(0); break;
+    case "help": $("#guide").showModal(); break;
+    case "closeGuide": $("#guide").close(); break;
+    case "exportOptions": toggleMenu(b.getAttribute("aria-expanded") !== "true"); break;
+    case "downloadPng": case "downloadSvg": case "copyUri":
+      toggleMenu(false);
+      exportFile(b.id);
+      break;
+  }
+});
+
+let sizeStart = null;
+function editNumber(input, commit = false) {
+  const k = input.dataset.key, bounds = limits(design, active())[k];
+  const n = input.valueAsNumber;
+  if (!Number.isFinite(n)) {
+    if (commit) syncControls();
+    return;
+  }
+  if (!commit && (n < bounds[0] || n > bounds[1])) return;
+  const before = snapshot(), value = numeric(n, bounds);
+  if (k === "width" || k === "height") {
+    if (sizeStart?.input !== input) sizeStart = {input, original: structuredClone(design)};
+    design = structuredClone(sizeStart.original);
+    resize(design, k === "width" ? value : design.width,
+      k === "height" || design.type === "circle" ? value : design.height, scaleContents);
+    zoom = null;
+  } else {
+    const target = panel === "element" ? active() : design;
+    target[k] = value;
+    if (k === "texture" && value > 0) lastTexture = value;
+  }
+  remember(before, input);
+  syncControls(!commit && input.type === "number" ? input : null);
+  drawPreview();
+}
+document.addEventListener("input", e => {
+  const input = e.target;
+  if (input.dataset.key) return editNumber(input);
+  const before = snapshot();
+  switch (input.id) {
+    case "layerText": active().text = input.value; break;
+    case "layerColor":
+      active().color = input.value;
+      $("#followInk").disabled = false;
+      $("#followInk").textContent = "恢复跟随";
+      break;
+    case "customColor": case "inkPick": case "hex":
+      if (!setInk(input.value)) return;
+      break;
+    default: return;
+  }
+  remember(before, input);
+  syncControls();
+  drawPreview();
+});
+document.addEventListener("change", e => {
+  const input = e.target;
+  if (input.dataset.key) editNumber(input, true);
+  switch (input.id) {
+    case "centerSymbol":
+      mutate(() => {
+        const layer = active();
+        if ((layer.symbol === "text") !== (input.value === "text")) {
+          const old = layer.size;
+          layer.size = layer.alternateSize ?? Math.round(Math.min(design.width, design.height) * 0.18);
+          layer.alternateSize = old;
+        }
+        layer.symbol = input.value;
+        layer.visible = true;
+      });
+      break;
+    case "fontFamily": mutate(() => { active().font = input.value; }); break;
+    case "layout": mutate(() => { active().layout = input.value; }); break;
+    case "bold": mutate(() => { active().bold = input.checked; }); break;
+    case "showInner": mutate(() => { design.showInner = input.checked; }); break;
+    case "inverse": mutate(() => { design.inverse = input.checked; }); break;
+    case "scaleContents": scaleContents = input.checked; break;
+    case "textureToggle": mutate(() => { design.texture = input.checked ? lastTexture : 0; }); break;
+    case "hex":
+      if (!/^#[a-f0-9]{6}$/i.test(input.value)) notify("请输入 # 加六位十六进制色值");
+      input.value = design.color;
+      break;
+  }
+  previousInput = sizeStart = null;
+});
+document.addEventListener("focusout", e => {
+  if (e.target.type === "number" && e.target.isConnected) syncControls();
+  previousInput = sizeStart = null;
+});
+document.addEventListener("keydown", e => {
+  if ($("#guide").open || drag) return;
+  if (e.target.type === "number" && e.key === "Enter") e.target.blur();
+  if (e.target.matches("input, textarea, select")) return;
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+    e.preventDefault();
+    if (e.shiftKey || key === "y") restore(redoStack, undoStack);
+    else restore(undoStack, redoStack);
+  }
+});
+
+function position(x, y) {
+  const layer = active(), bounds = limits(design, layer);
+  layer.x = numeric(x, bounds.x);
+  layer.y = numeric(y, bounds.y);
+  syncControls();
+  drawPreview();
+}
+els.board.addEventListener("keydown", e => {
+  if (panel !== "element" || drag) return;
+  const d = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const before = snapshot(), step = e.shiftKey ? 10 : 1;
+  position(active().x + d[0] * step, active().y + d[1] * step);
+  remember(before);
+});
+els.board.addEventListener("pointerdown", e => {
+  const item = e.target.closest("[data-layer]");
+  if (drag || !item || e.button !== 0) return;
+  e.preventDefault();
+  els.board.focus({preventScroll:true});
+  selectLayer(item.dataset.layer, panel !== "element" || item.dataset.layer !== selected);
+  const box = els.board.getBoundingClientRect();
+  drag = {pointer: e.pointerId, id: selected, before: snapshot(), x: active().x, y: active().y,
+    left: e.clientX, top: e.clientY, rx: design.width / box.width, ry: design.height / box.height};
+  els.board.classList.add("moving");
+  if (els.board.hasPointerCapture && e.isTrusted) els.board.setPointerCapture(e.pointerId);
+});
+els.board.addEventListener("pointermove", e => {
+  if (!drag || drag.pointer !== e.pointerId || drag.id !== selected) return;
+  position(drag.x + (e.clientX - drag.left) * drag.rx, drag.y + (e.clientY - drag.top) * drag.ry);
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const finished = drag;
+  drag = null;
+  els.board.classList.remove("moving");
+  if (finished.id !== selected) return;
+  if (e.type === "pointercancel") position(finished.x, finished.y);
+  else remember(finished.before);
+}
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) els.board.addEventListener(type, endDrag);
+
+// Touchscreens scroll natively. A mouse can also pull a blank part of a panel.
+for (const pane of [els.library,els.props]) {
+  let start;
+  pane.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("input,button,label,select,p,a,.numeric")) return;
+    if (e.clientX >= pane.getBoundingClientRect().left + pane.clientWidth || pane.scrollHeight <= pane.clientHeight) return;
+    e.preventDefault();
+    start = {y:e.clientY, top:pane.scrollTop, id:e.pointerId};
+    pane.setPointerCapture(e.pointerId);
+    pane.classList.add("pull");
+  });
+  pane.addEventListener("pointermove", e => {
+    if (start?.id === e.pointerId) pane.scrollTop = start.top + start.y - e.clientY;
+  });
+  pane.addEventListener("lostpointercapture", () => { start = null; pane.classList.remove("pull"); });
+}
+
+function download(blob, filename) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+async function exportFile(action) {
+  if (!validateStampConfig(design).valid) return;
+  const {svg,width,height} = renderStampSvg(design);
+  const name = "印作-" + design.name;
+  const source = new Blob([svg], {type:"image/svg+xml;charset=utf-8"});
+  if (action === "downloadSvg") return download(source, name + ".svg");
+  const url = URL.createObjectURL(source);
+  const factor = multiplier;
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width * factor;
+    canvas.height = height * factor;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (action === "copyUri") {
+      await navigator.clipboard.writeText(canvas.toDataURL("image/png"));
+      notify("已复制 PNG Data URI");
+      return;
+    }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("PNG");
+    download(blob, name + ".png");
+  } catch {
+    notify(action === "copyUri" ? "无法复制，请检查剪贴板权限或下载 PNG" : "导出失败，请尝试降低导出倍率或使用 SVG", 4000);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+narrow.addEventListener("change", () => { zoom = null; refreshAll(); });
+new ResizeObserver(sizeArtboard).observe(els.viewport);
+refreshAll();
