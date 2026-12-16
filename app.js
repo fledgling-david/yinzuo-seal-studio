@@ -103,10 +103,6 @@ function drawLayers() {
     </div>`;
   }).join("");
   $("#addLayer").disabled = design.layers.length >= 16;
-  if (narrow.matches && panel === "element") {
-    const btn = $('.layer-select[aria-pressed=true]');
-    els.layers.scrollLeft = Math.max(0, btn.parentElement.offsetLeft - els.layers.offsetLeft - 15);
-  }
 }
 function selectLayer(id, scroll = true) {
   if (!design.layers.some(l => l.id === id)) return;
@@ -117,7 +113,10 @@ function selectLayer(id, scroll = true) {
   markSelection();
 }
 function markSelection() {
-  $$("#stampPreview [data-layer]").forEach(g => g.classList.toggle("current", panel === "element" && g.dataset.layer === selected));
+  $$("#stampPreview [data-layer]").forEach(g => {
+    if (panel === "element" && g.dataset.layer === selected) g.setAttribute("class","current");
+    else g.removeAttribute("class");
+  });
 }
 function changePanel(next) {
   panel = next;
@@ -301,8 +300,10 @@ function addText() {
     design.layers.push(textLayer(selected, "附加文字 " + i, "新增文字", size, {y: size * 2}));
     panel = "element";
   }, true);
+  $("#layerText").focus({preventScroll:true});
   $("#layerText").select();
   if (!narrow.matches) els.library.scrollTop = els.library.scrollHeight;
+  else $("#layerText").scrollIntoView({block:"nearest"});
 }
 function setInk(color) {
   if (!/^#[a-f0-9]{6}$/i.test(color)) return false;

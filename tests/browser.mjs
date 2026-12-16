@@ -36,6 +36,23 @@ try {
   console.log("PASS 16 presets and dimensions");
   await page.locator('[data-type="circle"]').click();
   await page.locator('[data-preset="contract"]').click();
+  await page.setViewportSize({width:1200,height:620});
+  for (const selector of ["#properties","#library"]) {
+    const pane = page.locator(selector);
+    const box = await pane.boundingBox();
+    await pane.evaluate(el => { el.scrollTop = 0; });
+    const before = await page.locator("#stampPreview").boundingBox();
+    await page.mouse.move(box.x + 5, box.y + box.height - 45);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 5, box.y + 40, {steps:6});
+    await page.mouse.up();
+    assert.ok(await pane.evaluate(el => el.scrollTop > 0), selector + " did not scroll");
+    assert.deepEqual(await page.locator("#stampPreview").boundingBox(), before);
+    await pane.evaluate(el => { el.scrollTop = 0; });
+  }
+  console.log("PASS drag both sidebars without moving the preview");
+  await page.setViewportSize({width:1360,height:850});
+  await page.locator("#fit").click();
   const star = page.locator('[data-layer="symbol"] rect').first();
   const box = await star.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -47,6 +64,18 @@ try {
   await page.locator("#undo").click();
   assert.equal(await page.locator("#num-x").inputValue(), "0");
   console.log("PASS drag a symbol and undo the entire gesture");
+  for (const id of ["main", "code"]) {
+    const glyph = page.locator('[data-layer="' + id + '"] rect').first();
+    const hit = await glyph.boundingBox();
+    await page.mouse.move(hit.x + hit.width/2, hit.y + hit.height/2);
+    await page.mouse.down();
+    await page.mouse.move(hit.x + hit.width/2 + 15, hit.y + hit.height/2 + 10, {steps:6});
+    await page.mouse.up();
+    assert.equal(await page.locator('.layer-select[aria-pressed="true"]').getAttribute("data-id"), id);
+    assert.ok(Number(await page.locator("#num-y").inputValue()) > 0);
+    await page.locator("#undo").click();
+  }
+  console.log("PASS drag top and bottom curved text");
   await page.locator('[data-panel="border"]').click();
   await page.locator("#showInner").check();
   await capture("borders");

@@ -32,6 +32,9 @@ jobs:
         run: npm test
       - name: Test the editor with offline fixtures
         run: |
+          if ! fc-list :lang=zh | grep -q .; then
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
           npm ci --ignore-scripts
           npm run test:ui
       - name: Save desktop and mobile test previews

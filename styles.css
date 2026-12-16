@@ -220,10 +220,12 @@ dialog p{margin-top:6px;line-height:1.8;font-size:13px;color:#56585d}
   #fields>section,.layers,#mobileTemplates>section{padding-block:14px}
   .layers{padding-bottom:0;border:none}
   .layers h2,#fields h2{font-size:14px}
-  #layers{flex-direction:row;overflow:auto;scrollbar-width:thin;gap:7px;margin-top:6px;padding:3px 0}
-  .layer{border:1px solid var(--stroke);padding:0 3px 0 9px;min-height:35px;flex:none}
+  #layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;padding:3px 0}
+  .layer{border:1px solid var(--stroke);padding:0 3px 0 7px;min-height:35px}
   .layer[data-selected=true]{border-color:#e9afa8}
-  .layer-select{gap:5px;min-height:32px}
+  .layer-select{gap:5px;min-height:32px;font-size:12px}
+  .layer-select .ico{width:16px;height:16px}
+  .layer:has([data-id="code"]):last-child:nth-child(odd){grid-column:span 2}
   .layer-eye{width:26px}
   .type-grid{gap:12px}.presets{grid-template-columns:repeat(4,minmax(0,1fr))}
   .type-grid,.presets{margin-top:7px}
@@ -251,6 +253,11 @@ dialog p{margin-top:6px;line-height:1.8;font-size:13px;color:#56585d}
   .sheet-title{gap:4px}
   #panels button{font-size:12px}
   .pair{gap:8px;grid-template-columns:63px minmax(40px,1fr) 82px}
+}
+@media(max-width:380px),(max-width:660px) and (max-height:550px){
+  .layer-select[data-id="code"] .ico{display:none}
+  .layer{gap:0;padding:0 2px 0 5px}
+  .layer-eye{width:23px}
 }
 @media(max-width:920px) and (max-height:550px){
   body{grid-template-rows:42px minmax(0,1fr)}
