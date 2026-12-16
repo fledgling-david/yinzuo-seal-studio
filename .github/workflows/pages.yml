@@ -8,18 +8,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: github-pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -37,15 +32,6 @@ jobs:
           fi
           npm ci --ignore-scripts
           npm run test:ui
-      - name: Save desktop and mobile test previews
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: editor-previews
-          path: test-results/*.png
-          retention-days: 3
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
       - name: Prepare static site
         run: |
           mkdir public
@@ -54,6 +40,27 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
+      - name: Save desktop and mobile test previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-previews
+          path: test-results/*.png
+          retention-days: 3
+
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
