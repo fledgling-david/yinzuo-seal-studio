@@ -390,6 +390,71 @@ async function run() {
   });
 
   await check("SVG 可解析、保留文字和尺寸、无编辑标记", checkSvg);
+  await check("独立印色不被全局颜色覆盖，恢复跟随后同步", () => {
+    contract();
+    layer("code");
+    setInput(find("#layerColor"), "#123456");
+    click('.swatch[data-color="#285497"]');
+    assert(group("code").getAttribute("fill") === "#123456", "独立色丢失");
+    assert(group("main").getAttribute("fill") === "#285497", "全局印色未应用");
+    click("#followInk");
+    assert(group("code").getAttribute("fill") === "#285497", "没有恢复全局印色");
+  });
+  await check("调整直径时可选等比缩放内容或保持原字号", () => {
+    contract();
+    layer("main");
+    const size = value("size");
+    panel("canvas");
+    setInput(control("width"), 400);
+    assert(dimensions().join("x") === "400x400", "直径未同步到宽高");
+    layer("main");
+    assert(value("size") === size * 2, "字号未等比缩放");
+    panel("canvas");
+    click("#scaleContents");
+    setInput(control("width"), 350);
+    layer("main");
+    assert(value("size") === size * 2, "关闭等比缩放后字号仍改变");
+    panel("canvas");
+    click("#scaleContents");
+  });
+  await check("中心自定义文字与图案各自保留大小，图案可以移除", () => {
+    contract();
+    layer("symbol");
+    const original = value("size");
+    setInput(find("#centerSymbol"), "text");
+    setInput(find("#layerText"), "示例");
+    setInput(control("size"), 15);
+    setInput(find("#centerSymbol"), "flower");
+    assert(value("size") === original && group("symbol").querySelector("ellipse"), "图案大小丢失");
+    setInput(find("#centerSymbol"), "none");
+    assert(!svg().querySelector('[data-layer="symbol"]'), "未移除图案");
+    setInput(find("#centerSymbol"), "text");
+    assert(value("size") === 15 && group("symbol").textContent === "示例", "自定义内容丢失");
+  });
+  await check("关闭内边线后保留粗细与间距，可单独恢复", () => {
+    contract();
+    panel("border");
+    click("#showInner");
+    setInput(control("inner"), 2.4);
+    setInput(control("gap"), 4.8);
+    click("#showInner");
+    assert(control("gap").matches(":disabled"), "隐藏后间距仍可编辑");
+    click("#showInner");
+    assert(value("inner") === 2.4 && value("gap") === 4.8, "丢失了已有的内边线参数");
+    click("#resetBorder");
+    assert(!find("#showInner").checked, "未恢复默认边线状态");
+  });
+  await check("4 倍 PNG 实际文件宽高与倍率一致", async () => {
+    contract();
+    click('[data-scale="4"]');
+    const bmp = await createImageBitmap(await capture("png"));
+    try {
+      assert(bmp.width === 800 && bmp.height === 800, "导出倍率未生效");
+    } finally {
+      bmp.close();
+      click('[data-scale="1"]');
+    }
+  });
   await check("PNG 尺寸正确，四角透明且图案非空", checkPng);
   await check("椭圆模板导出 PNG 保留非正方形宽高和透明底", () => checkPng(true));
 

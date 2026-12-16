@@ -259,7 +259,15 @@ dialog p{margin-top:6px;line-height:1.8;font-size:13px;color:#56585d}
   .layer{gap:0;padding:0 2px 0 5px}
   .layer-eye{width:23px}
 }
-@media(max-width:920px) and (max-height:550px){
+@media(max-width:350px){
+  .brand strong{display:none}
+  .sheet-title{gap:2px}
+  .sheet-title strong{font-size:12px}
+  #previewSizeLabel{font-size:10px;padding-inline:2px}
+  .view-options button{width:23px}
+  .view-options #zoom{width:34px;font-size:11px}
+}
+@media(min-width:550px) and (max-width:920px) and (max-height:550px){
   body{grid-template-rows:42px minmax(0,1fr)}
   #editor{grid-template-rows:minmax(0,1fr);grid-template-columns:46% minmax(0,1fr)}
   .inspector{border-left:1px solid var(--stroke);border-top:0}

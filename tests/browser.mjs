@@ -102,6 +102,13 @@ try {
   const preview = await page.locator("#stampPreview").boundingBox();
   assert.ok(preview.y > 0 && preview.y + preview.height < 844);
   await capture("phone-code");
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('[data-panel="element"]').click();
+  await capture("phone-small");
+  await page.setViewportSize({width:844,height:390});
+  await capture("phone-landscape");
+  await page.setViewportSize({width:1024,height:768});
+  await capture("tablet");
   console.log("PASS mobile preset, element selection and separate scrolling");
   await page.setViewportSize({width:1360,height:850});
   await page.goto(base + "/tests/editor.html");
