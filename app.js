@@ -1,6 +1,6 @@
 import { TYPES, TYPE_DEFAULTS, BASE_SIZES, currentBase, baseDimensions, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
   preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=4";
-import { createWorkspace } from "./workspace.js?v=4";
+import { createWorkspace } from "./workspace.js?v=4.1";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

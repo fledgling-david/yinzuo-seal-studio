@@ -145,7 +145,12 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
   async function save(name, create) {
     const owner = session, design = structuredClone(getDesign());
     const ref = create ? {} : {id:owner.record.id, revision:owner.record.revision};
-    if (create) name = uniqueName(name.trim(), new Set((await db.list()).map(r => r.name)));
+    if (create) {
+      name = name.trim();
+      // Validate the full name before adding a collision suffix.
+      serializeProjects([{name, design}]);
+      name = uniqueName(name, new Set((await db.list()).map(r => r.name)));
+    }
     const saved = await db.save({...ref, name, design});
     owner.record = saved;
     owner.base = raw(design);
@@ -194,11 +199,28 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
     const {name, design, updatedAt} = item;
     const key = (draft ? "draft" : "saved") + index;
     const preview = renderStampSvg(design, {prefix:"archive-" + key}).svg;
-    const current = draft ? session.draft?.key === item.key : !session.draft && session.record?.id === item.id;
+    const current = !session.draft && session.record?.id === item.id;
     const button = (action, symbol, label) =>
       `<button data-action="${action}" class="icon-btn" aria-label="${label}" title="${label}">${icon(symbol)}</button>`;
     const title = escapeXml(name);
     const time = new Date(updatedAt);
+    if (draft) {
+      return `<article class="project-card draft-row" data-index="${index}">
+        <button data-action="open" aria-label="继续编辑 · ${title}" title="继续编辑 · ${title}">
+          <span aria-hidden="true" class="project-image">${preview}</span>
+          <span class="draft-description">
+            <strong>${title}</strong>
+            <time datetime="${time.toISOString()}">${date.format(time)} · ${escapeXml(design.name)} · ${design.width} × ${design.height}</time>
+          </span>
+          <span class="continue-edit">${icon("edit")}继续编辑</span>
+        </button>
+        <div class="card-actions">
+          <button data-action="copy" title="复制为独立作品">${icon("copy")}复制</button>
+          ${button("backup", "download", "备份草稿")}
+          ${button("delete", "trash", "删除草稿")}
+        </div>
+      </article>`;
+    }
     return `<article class="project-card" data-index="${index}">
       <button data-action="open" title="继续编辑 · ${title}" aria-label="继续编辑 · ${title}">
         <span aria-hidden="true" class="project-image">${preview}</span>
@@ -211,9 +233,9 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
         <time datetime="${time.toISOString()}" title="${time.toLocaleString("zh-CN")}">${date.format(time)} · ${escapeXml(design.name)}</time>
         <div class="card-actions">
           <button data-action="copy" title="复制为独立作品">${icon("copy")}复制</button>
-          ${draft ? "" : button("rename", "edit", "重命名")}
+          ${button("rename", "edit", "重命名")}
           ${button("backup", "download", "备份作品")}
-          ${button("delete", "trash", draft ? "删除草稿" : "删除作品")}
+          ${button("delete", "trash", "删除作品")}
         </div>
       </div>
     </article>`;
@@ -254,7 +276,7 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
     if (reset) {
       $("#projectSearch").value = "";
       $("#projectList").scrollTop = 0;
-      shownDrafts = 4;
+      shownDrafts = 2;
       shownSaved = 12;
     }
     message(warnings.length ? warnings.join(" ") : note, warnings.length > 0);
@@ -269,13 +291,13 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
     library.showModal();
     await refreshLibrary("", true);
   });
-  $("#closeProjects").onclick = () => library.close();
+  $("#closeProjects").onclick = () => { if (!busy) library.close(); };
   $("#saveFromLibrary").onclick = () => {
     library.close();
     requestSave(Boolean(session.record));
   };
   $("#projectSearch").oninput = () => {
-    shownDrafts = 4;
+    shownDrafts = 2;
     shownSaved = 12;
     $("#projectList").scrollTop = 0;
     drawLibrary();
@@ -392,7 +414,14 @@ export function createWorkspace({getDesign, openDesign, notify, download, icon})
   return {
     sync, canSwitch,
     get session() { return session; },
-    resume(value) { session = value; updateHeader(); },
+    resume(value) {
+      if (session !== value) {
+        session = value;
+        // A draft may have been deleted or edited in a different tab since undo.
+        session.last = null;
+      }
+      updateHeader();
+    },
     newTemplate() { session = fresh(getDesign()); },
     filename() { return safeFile(session.record?.name || session.suggestion || getDesign().name); },
   };

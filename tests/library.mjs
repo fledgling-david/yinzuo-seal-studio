@@ -212,6 +212,63 @@ export async function testLibrary(context, base) {
     await checkWork(original);
     assert.deepEqual(errors, []);
     console.log("PASS single and full JSON backups, non-destructive imports and persistence across reloads");
+
+    // Undo must restore the saved work's identity as well as its SVG.
+    await click('.preset[data-preset="finance"]');
+    assert.equal(await get('.preset[aria-pressed="true"]').getAttribute("data-preset"), "finance");
+    assert.equal(await get("#projectStatus").getAttribute("data-state"), "new");
+    await get("#stampArtboard").focus();
+    await page.keyboard.press("Control+z");
+    assert.equal(await get("#projectTitle").textContent(), first);
+    assert.equal(await get("#projectStatus").getAttribute("data-state"), "saved");
+    await checkWork(original);
+    console.log("PASS Ctrl+Z across templates restores the saved project and its editing session");
+
+    const other = await context.newPage();
+    other.on("pageerror", error => errors.push(error.message));
+    const latest = {...original, code:"0000314159"};
+    const alternative = {...original, code:"0000271828"};
+    const fork = "清溪设计 · 独立修订";
+    try {
+      await other.goto(base + "/index.html");
+      await other.locator("#openProjects").click();
+      const twin = other.locator("#projectGrid .project-card").filter({
+        has:other.getByRole("heading", {level:3, name:first, exact:true}),
+      });
+      await twin.locator('[data-action="open"]').click();
+      await other.locator("#projectsDialog").waitFor({state:"hidden"});
+      await other.locator('.layer-select[data-id="code"]').click();
+      assert.equal(await other.locator("#layerText").inputValue(), original.code);
+
+      // Both tabs opened the same revision. Commit only in the original tab.
+      await get("#layerText").fill(latest.code);
+      await get('#projectStatus[data-state="draft"]').waitFor({state:"attached"});
+      await page.keyboard.press("Control+s");
+      await get('#projectStatus[data-state="saved"]').waitFor({state:"attached"});
+      assert.equal(await get("#projectTitle").textContent(), first);
+
+      await other.locator("#layerText").fill(alternative.code);
+      await other.keyboard.press("Control+s");
+      await other.locator("#message").filter({hasText:"另存为"}).waitFor();
+      assert.equal(await other.locator("#projectStatus").getAttribute("data-state"), "draft");
+      assert.equal(await other.locator("#layerText").inputValue(), alternative.code);
+      await other.keyboard.press("Control+Shift+s");
+      await other.locator("#projectName").fill(fork);
+      await other.locator("#confirmName").click();
+      await other.locator('#projectStatus[data-state="saved"]').waitFor({state:"attached"});
+      assert.equal(await other.locator("#projectTitle").textContent(), fork);
+    } finally {
+      await other.close();
+    }
+    await showLibrary();
+    await count(4 + all.projects.length);
+    await openWork(fork);
+    await checkWork(alternative);
+    await showLibrary();
+    await openWork(first);
+    await checkWork(latest);
+    assert.deepEqual(errors, []);
+    console.log("PASS Ctrl+S detects a stale tab, Ctrl+Shift+S saves a separate work and both revisions reopen");
   } catch (error) {
     if (!page.isClosed()) {
       const messages = await get("#projectMessage:visible, #nameError:visible, #deleteError:visible, #projectStatus:visible").allTextContents();
