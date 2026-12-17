@@ -1,5 +1,5 @@
-import { TYPES, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
-  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=2";
+import { TYPES, TYPE_DEFAULTS, BASE_SIZES, currentBase, baseDimensions, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
+  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=3";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -36,7 +36,7 @@ const els = {
 };
 const narrow = matchMedia("(max-width: 920px)");
 let design = preset(), selected = "main", panel = "element", multiplier = 1, zoom = null;
-let scaleContents = true, lastTexture = 4, drag = null, toastTimeout;
+let scaleContents = true, lastTexture = 60, drag = null, toastTimeout;
 const undoStack = [], redoStack = [];
 const active = () => design.layers.find(l => l.id === selected) ?? design.layers[0];
 const snapshot = () => JSON.stringify({design, selected, panel});
@@ -76,6 +76,7 @@ function options(values, current) {
 function loadPreset(key) {
   const before = snapshot();
   design = preset(key);
+  lastTexture = design.texture || 60;
   selected = "main";
   zoom = null;
   if (panel !== "template" || !narrow.matches) panel = "element";
@@ -85,10 +86,12 @@ function loadPreset(key) {
 function drawLibrary() {
   $("#types").innerHTML = Object.entries(TYPES).map(([type, label]) =>
     `<button class="type-option" data-type="${type}" aria-pressed="${design.type === type}">${icon(type)}${label}</button>`).join("");
+  $("#presets").classList.toggle("carving-list", design.type === "personal");
   $("#presets").innerHTML = Object.entries(PRESETS).filter(([,p]) => p.type === design.type).map(([k,p]) => {
-    const miniature = renderStampSvg(preset(k), {prefix:"mini-" + k}).svg;
-    return `<button class="preset" data-preset="${k}" aria-label="${p.name}" aria-pressed="${design.preset === k}" title="${p.name} · ${p.width} × ${p.height} px">
-      <span class="miniature" aria-hidden="true">${miniature}</span><span>${p.name}</span><i>${icon("tick")}</i></button>`;
+    const miniature = renderStampSvg({...preset(k), texture:0}, {prefix:"mini-" + k}).svg;
+    const caption = p.number ? '<small>' + p.number + '</small>' + p.title : p.name;
+    return `<button class="preset" data-preset="${k}" aria-label="${p.name}" aria-pressed="${design.preset === k}" title="${p.number ? p.number + " " + p.title + " · " : ""}${p.name} · ${p.width} × ${p.height} px">
+      <span class="miniature" aria-hidden="true">${miniature}</span><span>${caption}</span><i>${icon("tick")}</i></button>`;
   }).join("");
 }
 function layerIcon(l) {
@@ -136,10 +139,12 @@ function elementEditor(l) {
   const shape = l.kind === "symbol";
   const isText = !shape || l.symbol === "text";
   const custom = l.id.startsWith("extra");
+  const grid = isText && l.layout === "grid";
   return `<section>
     <div class="heading"><h2>${icon(layerIcon(l))}${escapeXml(l.label)}</h2>
       ${custom ? '<button id="removeLayer" class="link">' + icon("trash") + '删除</button>' :
       '<button class="subtle" id="resetLayer">' + icon("reset") + '还原此项</button>'}</div>
+    ${l.id === "main" && design.number ? '<div class="seal-title">背景 ' + design.number + ' · ' + design.title + '</div>' : ""}
     ${!l.visible ? '<button class="notice" id="reveal">此元素已隐藏，点击显示</button>' : ""}
     ${shape ? '<label class="stack">图案类型<select id="centerSymbol">' + options(SYMBOLS,l.symbol) + '</select></label>' : ""}
     ${isText ? `<div class="text-field"><input id="layerText" value="${escapeXml(l.text)}" maxlength="64" autocomplete="off" aria-label="${escapeXml(l.label)}内容" placeholder="输入${escapeXml(l.label)}"><small id="count"></small></div>
@@ -147,6 +152,7 @@ function elementEditor(l) {
         <label>字体<select id="fontFamily">${options(FONTS,l.font)}</select></label>
         <label>排列方式<select id="layout">${options(LAYOUTS,l.layout)}</select></label>
       </div>` : ""}
+    ${isText && l.font === "zhongshan" ? '<p class="tip">优先使用本机的中山王篆，未安装时使用替代字体。</p>' : ""}
     <div class="style-row">${isText ? toggle("bold","加粗",l.bold) : ""}
       <label class="layer-color"><input id="layerColor" type="color" value="${l.color || design.color}" aria-label="当前元素颜色">独立颜色</label>
       <button class="subtle" id="followInk" ${l.color ? "" : "disabled"}>${l.color ? "恢复跟随" : "跟随印色"}</button>
@@ -154,8 +160,10 @@ function elementEditor(l) {
   </section>
   <section>
     <h3>${isText ? "文字排版" : "图案大小"}</h3>
-    ${pair("size", isText ? "字号" : "图案尺寸", l.size)}
-    ${isText ? pair("spacing","字间距",l.spacing) + pair("margin","边距",l.margin) : ""}
+    ${grid ? toggle("autoSize","自动字号（0）",!!l.autoSize) : ""}
+    ${grid && l.autoSize ? '<p class="tip">字号为 0 时，按印文和边框自动计算。取消勾选可输入具体字号。</p>' : pair("size", isText ? "字号" : "图案尺寸", l.size)}
+    ${isText ? pair("spacing",grid ? "左右间距" : "字间距",l.spacing) +
+      (grid ? pair("spacingY", "上下间距", l.spacingY ?? l.spacing) : "") + pair("margin","边距",l.margin) : ""}
     ${pair("sy","垂直缩放",l.sy,"%")}${pair("sx","水平缩放",l.sx,"%")}
     <p id="fitNote" class="tip" hidden>当前文字较长，已等比缩排以适应印面。</p>
   </section>
@@ -169,7 +177,7 @@ function borderEditor() {
   return `<section>
     <div class="heading"><h2>边线设置</h2><button class="subtle" id="resetBorder">${icon("reset")}还原边线</button></div>
     ${pair("outer","外边线",design.outer)}
-    ${["personal","square"].includes(design.type) ? pair("corner","圆角半径",design.corner) : ""}
+    ${["personal","square"].includes(design.type) && !design.outline ? pair("corner","圆角半径",design.corner) : ""}
     <p class="tip">外边线设为 0 可隐藏外框。</p>
     </section><section>
     ${toggle("showInner","显示内边线",design.showInner)}
@@ -180,7 +188,14 @@ function borderEditor() {
     </section>`;
 }
 function canvasEditor() {
+  const base = currentBase(design);
+  const choice = BASE_SIZES.map(n => {
+    const [w,h] = baseDimensions(design.preset, n);
+    return '<option value="' + n + '" ' + (base === n ? "selected" : "") + '>' + n + ' px　·　' + w + ' × ' + h + ' px</option>';
+  }).join("");
   return `<section><h2>画布尺寸</h2>
+    <label class="stack">基准尺寸<select id="baseSize">${!base ? '<option value="" selected disabled>自定义宽高</option>' : ""}${choice}</select></label>
+    <p class="tip">下方是实际像素尺寸，1 倍导出与预览标注一致。</p>
     ${pair("width",design.type === "circle" ? "直径" : "宽度",design.width)}
     ${design.type !== "circle" ? pair("height","高度",design.height) : ""}
     ${toggle("scaleContents","等比缩放印面内容", scaleContents)}
@@ -188,7 +203,7 @@ function canvasEditor() {
     </section><section><h3>印色与印迹</h3>
     <div class="color-input"><label for="hex">全局印色</label><input type="color" id="inkPick" aria-label="全局印色" value="${design.color}"><input type="text" id="hex" maxlength="7" aria-label="印色色值" value="${design.color}"></div>
     ${toggle("inverse","白文（镂空文字）", design.inverse)}
-    ${pair("texture","做旧程度",design.texture,"")}
+    ${pair("texture","老化程度",design.texture,"")}
     <p class="tip">设置了独立颜色的元素不跟随全局印色，白文状态下仍保留自身颜色。</p></section>`;
 }
 function drawProperties(scroll = true) {
@@ -215,10 +230,20 @@ function syncControls(skip) {
     const key = input.dataset.key;
     if (input !== skip) {
       [input.min,input.max,input.step] = bounds[key];
-      input.value = target[key];
+      input.value = key === "spacingY" ? target.spacingY ?? target.spacing : target[key];
     }
     if (input.type === "range") input.style.setProperty("--progress", 100 * (input.valueAsNumber - Number(input.min)) / (input.max - input.min) + "%");
   });
+  if ($("#baseSize")) {
+    const base = currentBase(design);
+    const pick = $("#baseSize");
+    if (!base && !pick.querySelector('option[value=""]')) {
+      const custom = new Option("自定义宽高", "");
+      custom.disabled = true;
+      pick.prepend(custom);
+    }
+    pick.value = base ? String(base) : "";
+  }
   if ($("#count")) $("#count").textContent = [...active().text].length + "/64";
 }
 function inkControls() {
@@ -334,7 +359,10 @@ document.addEventListener("click", e => {
   if (!b || b.disabled) return;
   const { type, preset: key, id, panel: next, color, scale } = b.dataset;
   if (type) {
-    if (design.type !== type) loadPreset(Object.keys(PRESETS).find(k => PRESETS[k].type === type));
+    if (design.type !== type) {
+      loadPreset(TYPE_DEFAULTS[type]);
+      els.library.scrollTop = 0;
+    }
   } else if (key) loadPreset(key);
   else if (id && b.classList.contains("layer-select")) selectLayer(id);
   else if (id && b.classList.contains("layer-eye")) mutate(() => {
@@ -411,6 +439,7 @@ function editNumber(input, commit = false) {
     zoom = null;
   } else {
     const target = panel === "element" ? active() : design;
+    if (k === "spacing" && target.layout === "grid" && target.spacingY == null) target.spacingY = target.spacing;
     target[k] = value;
     if (k === "texture" && value > 0) lastTexture = value;
   }
@@ -457,10 +486,26 @@ document.addEventListener("change", e => {
     case "fontFamily": mutate(() => { active().font = input.value; }); break;
     case "layout": mutate(() => { active().layout = input.value; }); break;
     case "bold": mutate(() => { active().bold = input.checked; }); break;
-    case "showInner": mutate(() => { design.showInner = input.checked; }); break;
+    case "autoSize": mutate(() => { active().autoSize = input.checked; }); break;
+    case "baseSize": {
+      const base = Number(input.value);
+      if (BASE_SIZES.includes(base)) mutate(() => {
+        const [w,h] = baseDimensions(design.preset, base);
+        resize(design, w, h, scaleContents);
+        zoom = null;
+      });
+      break;
+    }
+    case "showInner": mutate(() => {
+      design.showInner = input.checked;
+      if (input.checked && design.inner === 0) design.inner = 1;
+    }); break;
     case "inverse": mutate(() => { design.inverse = input.checked; }); break;
     case "scaleContents": scaleContents = input.checked; break;
-    case "textureToggle": mutate(() => { design.texture = input.checked ? lastTexture : 0; }); break;
+    case "textureToggle": mutate(() => {
+      if (design.texture > 0) lastTexture = design.texture;
+      design.texture = input.checked ? lastTexture : 0;
+    }); break;
     case "hex":
       if (!/^#[a-f0-9]{6}$/i.test(input.value)) notify("请输入 # 加六位十六进制色值");
       input.value = design.color;
@@ -489,7 +534,10 @@ function position(x, y) {
   layer.x = numeric(x, bounds.x);
   layer.y = numeric(y, bounds.y);
   syncControls();
-  drawPreview();
+  if (drag) {
+    const shift = "translate(" + (layer.x - drag.x) + " " + (layer.y - drag.y) + ") ";
+    for (const [node, original] of drag.nodes) node.setAttribute("transform", shift + original);
+  } else drawPreview();
 }
 els.board.addEventListener("keydown", e => {
   if (panel !== "element" || drag) return;
@@ -509,6 +557,9 @@ els.board.addEventListener("pointerdown", e => {
   const box = els.board.getBoundingClientRect();
   drag = {pointer: e.pointerId, id: selected, before: snapshot(), x: active().x, y: active().y,
     left: e.clientX, top: e.clientY, rx: design.width / box.width, ry: design.height / box.height};
+  drag.nodes = $$("[data-layer],[data-cutout]", els.board)
+    .filter(g => (g.dataset.layer || g.dataset.cutout) === selected)
+    .map(g => [g, g.getAttribute("transform")]);
   els.board.classList.add("moving");
   if (els.board.hasPointerCapture && e.isTrusted) els.board.setPointerCapture(e.pointerId);
 });
@@ -523,7 +574,7 @@ function endDrag(e) {
   els.board.classList.remove("moving");
   if (finished.id !== selected) return;
   if (e.type === "pointercancel") position(finished.x, finished.y);
-  else remember(finished.before);
+  else { remember(finished.before); drawPreview(); }
 }
 for (const type of ["pointerup","pointercancel","lostpointercapture"]) els.board.addEventListener(type, endDrag);
 

@@ -66,6 +66,11 @@ h3{font-size:14px}
 .preset[aria-pressed=true] i{display:block;position:absolute;top:0;right:0;background:var(--red);color:white;width:18px;height:18px;border-bottom-left-radius:7px}
 .preset i .ico{width:14px;height:14px;stroke-width:2.6}
 .miniature,.miniature svg{width:55px;height:55px;display:block;pointer-events:none}
+.presets.carving-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.carving-list .preset{font-size:12px;gap:5px;padding:7px 2px}
+.carving-list .miniature,.carving-list .miniature svg{width:42px;height:42px}
+.carving-list small{display:block;font-size:10px;color:#76716c;line-height:1.25}
+.seal-title{font-size:12px;color:#746d66;background:#f7f5f2;border-radius:6px;padding:6px 10px}
 #layers{display:flex;flex-direction:column;gap:4px;margin-top:12px}
 .layer{display:flex;align-items:center;gap:3px;min-height:39px;border-radius:7px;padding:0 5px 0 10px;color:#4b4d52}
 .layer:not([data-selected=true]):hover{background:var(--light)}
@@ -192,6 +197,7 @@ dialog p{margin-top:6px;line-height:1.8;font-size:13px;color:#56585d}
   .workspace{grid-template-rows:51px minmax(0,1fr) 55px}.inspector{grid-template-rows:51px minmax(0,1fr)}
 }
 @media(max-width:920px){
+  .presets.carving-list{grid-template-columns:repeat(4,minmax(0,1fr))}
   :root{--panel-pad:clamp(15px,4vw,30px)}
   body{grid-template-rows:54px minmax(0,1fr)}
   footer,.library,.brand h1,.divider,.actions button span{display:none}
