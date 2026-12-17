@@ -71,6 +71,14 @@ h3{font-size:14px}
 .carving-list .miniature,.carving-list .miniature svg{width:42px;height:42px}
 .carving-list small{display:block;font-size:10px;color:#76716c;line-height:1.25}
 .seal-title{font-size:12px;color:#746d66;background:#f7f5f2;border-radius:6px;padding:6px 10px}
+/* A fifth scene takes a short row so the bottom-text layer stays in view. */
+@media(min-width:921px),(max-width:520px){
+  .presets .preset:nth-child(5):last-child{grid-column:1/-1;flex-direction:row;gap:12px;padding:5px}
+  .presets .preset:nth-child(5):last-child :is(.miniature,.miniature svg){width:32px;height:32px}
+}
+@media(min-width:921px) and (max-height:900px){
+  .library-content>section{padding-block:14px}
+}
 #layers{display:flex;flex-direction:column;gap:4px;margin-top:12px}
 .layer{display:flex;align-items:center;gap:3px;min-height:39px;border-radius:7px;padding:0 5px 0 10px;color:#4b4d52}
 .layer:not([data-selected=true]):hover{background:var(--light)}

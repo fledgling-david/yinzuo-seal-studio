@@ -1,5 +1,5 @@
 import { TYPES, TYPE_DEFAULTS, BASE_SIZES, currentBase, baseDimensions, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
-  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=3";
+  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=3.1";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

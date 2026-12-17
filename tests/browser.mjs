@@ -101,6 +101,8 @@ try {
       assert.equal(await page.locator('.preset[aria-pressed="true"] small').textContent(), key.slice(-3));
       await selectLayer("main");
       const main = design.layers.find(l => l.id === "main");
+      assert.deepEqual([p.width, p.height, p.baseSize, main.size, main.spacing, main.spacingY, main.font, design.texture],
+        [244, 244, 220, 55, 0, 10, "zhongshan", 50], key + " private seal initial settings");
       const settings = await page.locator("#fields").evaluate(el =>
         Object.fromEntries([...el.querySelectorAll("input[type=number]")].map(i => [i.dataset.key, i.valueAsNumber])));
       for (const k of ["size","spacing","spacingY"]) assert.equal(settings[k], main[k], key + " " + k);

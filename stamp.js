@@ -1,4 +1,4 @@
-import { renderStampSvg, escapeXml } from "./renderer.js?v=3";
+import { renderStampSvg, escapeXml } from "./renderer.js?v=3.1";
 export { renderStampSvg, escapeXml };
 
 export const TYPES = { circle: "圆形章", ellipse: "椭圆章", square: "方形章", personal: "私章篆刻" };
@@ -46,11 +46,11 @@ export function currentBase(c) {
 
 function office(name, title, star, digits, texture, oval = false) {
   const main = textLayer("main", "单位名称", companyName, 26, {
-    layout: "top", spacing: oval ? 18 : 8, margin: 4,
+    layout: "top", spacing: oval ? 18 : 8, margin: 4, bold: false,
   });
   const layers = [main, symbol(star, 0)];
   if (oval) layers.push(textLayer("number", "中部文字", "", 13, { font: "arial", y: -3, spacing: 0.6 }));
-  layers.push(textLayer("purpose", "印章名称", title, 20, { y: oval ? 40 : title ? 45 : 0 }),
+  layers.push(textLayer("purpose", "印章名称", title, 20, { y: oval ? 40 : title ? 45 : 0, bold: false }),
     bottom(oval ? 14 : 12, oval ? 2 : 0, 4, "bottom", 0, digits));
   return make(oval ? "ellipse" : "circle", name, oval ? 300 : 200, oval ? 216 : 200, oval ? 8 : 6,
     layers, { color: "#cc0000", inner: 0, gap: 6, texture, baseSize: oval ? 240 : 200 });
