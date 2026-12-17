@@ -1,4 +1,5 @@
-// CI uses only checked-in fixtures. The page has no network access or storage.
+// CI uses only checked-in fixtures. The page uses isolated storage and has no network access.
+import { testLibrary } from "./library.mjs";
 import { chromium } from "playwright-core";
 import { mkdir, readFile } from "node:fs/promises";
 import { extname } from "node:path";
@@ -47,7 +48,7 @@ async function saveSealSheet(context, samples) {
 }
 
 const base = "https://fixtures.invalid";
-const files = ["index.html", "app.js", "styles.css", "stamp.js", "renderer.js", "tests/editor.html", "tests/editor.js"];
+const files = ["index.html", "app.js", "styles.css", "stamp.js", "renderer.js", "projects.js", "workspace.js", "workspace.css", "tests/editor.html", "tests/editor.js"];
 const types = {".js":"text/javascript", ".css":"text/css", ".html":"text/html"};
 const fixtures = new Map(await Promise.all(files.map(async file =>
   ["/" + file, await readFile(new URL("../" + file, import.meta.url))])));
@@ -224,6 +225,8 @@ try {
   console.log(await page.locator("#summary").innerText());
   assert.deepEqual(errors, []);
   assert.equal(await page.locator("#summary").getAttribute("data-result"), "pass");
+  await page.close();
+  await testLibrary(context, base);
 } finally {
   await browser.close();
 }

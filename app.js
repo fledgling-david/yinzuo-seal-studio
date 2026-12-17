@@ -1,9 +1,15 @@
 import { TYPES, TYPE_DEFAULTS, BASE_SIZES, currentBase, baseDimensions, FONTS, SYMBOLS, LAYOUTS, PRESETS, INKS, escapeXml, renderStampSvg,
-  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=3.1";
+  preset, textLayer, validateStampConfig, limits, numeric, resize } from "./stamp.js?v=4";
+import { createWorkspace } from "./workspace.js?v=4";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const paths = {
+  folder: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18",
+  save: "M4 3h12l5 5v12H3V3zM8 3v6h8V3M7 20v-7h10v7",
+  edit: "M14 5l5 5M4 20l1-5L17 3l4 4-12 12z",
+  search: "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
+  upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
   undo: "M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2",
   redo: "m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2",
   reset: "M3 11a9 9 0 1 1 2 7M3 4v7h7",
@@ -39,10 +45,24 @@ let design = preset(), selected = "main", panel = "element", multiplier = 1, zoo
 let scaleContents = true, lastTexture = 60, drag = null, toastTimeout;
 const undoStack = [], redoStack = [];
 const active = () => design.layers.find(l => l.id === selected) ?? design.layers[0];
-const snapshot = () => JSON.stringify({design, selected, panel});
+const projects = createWorkspace({
+  getDesign: () => design, notify, download, icon,
+  openDesign(value) {
+    design = structuredClone(value);
+    selected = "main";
+    panel = "element";
+    lastTexture = design.texture || 60;
+    previousInput = sizeStart = zoom = drag = null;
+    undoStack.length = redoStack.length = 0;
+    els.library.scrollTop = 0;
+    refreshAll();
+  },
+});
+// History remembers which project owned each canvas, including across template changes.
+const snapshot = () => ({state:JSON.stringify({design, selected, panel}), session:projects.session});
 let previousInput = null;
 function remember(before, input = null) {
-  if (before === snapshot()) return;
+  if (before.session === projects.session && before.state === snapshot().state) return;
   if (!input || previousInput !== input) {
     undoStack.push(before);
     if (undoStack.length > 100) undoStack.shift();
@@ -60,7 +80,10 @@ function restore(from, to) {
   previousInput = null;
   to.push(snapshot());
   const old = design;
-  ({design, selected, panel} = JSON.parse(from.pop()));
+  const step = from.at(-1);
+  if (step.session !== projects.session && !projects.canSwitch()) { to.pop(); return; }
+  projects.resume(step.session);
+  ({design, selected, panel} = JSON.parse(from.pop().state));
   if (old.width !== design.width || old.height !== design.height) zoom = null;
   refreshAll();
 }
@@ -73,9 +96,11 @@ function notify(message, ms = 2400) {
 function options(values, current) {
   return Object.entries(values).map(([k,v]) => `<option value="${k}" ${k === current ? "selected" : ""}>${v}</option>`).join("");
 }
-function loadPreset(key) {
+function loadPreset(key, reset = false) {
+  if (!reset && !projects.canSwitch()) return;
   const before = snapshot();
   design = preset(key);
+  if (!reset) projects.newTemplate();
   lastTexture = design.texture || 60;
   selected = "main";
   zoom = null;
@@ -275,6 +300,7 @@ function setZoom(delta) {
   els.viewport.scrollTop = (els.viewport.scrollHeight - els.viewport.clientHeight) / 2;
 }
 function drawPreview() {
+  projects.sync();
   const result = renderStampSvg(design, { edit:true, prefix:"preview" });
   els.board.innerHTML = result.svg.replace("<svg ", '<svg id="stampPreview" ');
   markSelection();
@@ -376,7 +402,7 @@ document.addEventListener("click", e => {
     case "previewSizeLabel": changePanel("canvas"); break;
     case "undo": restore(undoStack, redoStack); break;
     case "redo": restore(redoStack, undoStack); break;
-    case "resetButton": loadPreset(design.preset); break;
+    case "resetButton": loadPreset(design.preset, true); break;
     case "addLayer": addText(); break;
     case "removeLayer":
       mutate(() => {
@@ -518,7 +544,7 @@ document.addEventListener("focusout", e => {
   previousInput = sizeStart = null;
 });
 document.addEventListener("keydown", e => {
-  if ($("#guide").open || drag) return;
+  if ($("dialog[open]") || drag) return;
   if (e.target.type === "number" && e.key === "Enter") e.target.blur();
   if (e.target.matches("input, textarea, select")) return;
   const key = e.key.toLowerCase();
@@ -607,7 +633,7 @@ function download(blob, filename) {
 async function exportFile(action) {
   if (!validateStampConfig(design).valid) return;
   const {svg,width,height} = renderStampSvg(design);
-  const name = "印作-" + design.name;
+  const name = "印作-" + projects.filename();
   const source = new Blob([svg], {type:"image/svg+xml;charset=utf-8"});
   if (action === "downloadSvg") return download(source, name + ".svg");
   const url = URL.createObjectURL(source);

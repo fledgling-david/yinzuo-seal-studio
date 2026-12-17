@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node server.mjs",
-    "test": "node --test tests/stamp.test.js",
+    "test": "node --test tests/stamp.test.js tests/projects.test.js",
     "test:ui": "node tests/browser.mjs"
   },
   "devDependencies": {

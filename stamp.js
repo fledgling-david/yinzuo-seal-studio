@@ -1,4 +1,4 @@
-import { renderStampSvg, escapeXml } from "./renderer.js?v=3.1";
+import { renderStampSvg, escapeXml } from "./renderer.js?v=4";
 export { renderStampSvg, escapeXml };
 
 export const TYPES = { circle: "圆形章", ellipse: "椭圆章", square: "方形章", personal: "私章篆刻" };
@@ -181,6 +181,7 @@ export function resize(c, width, height, scaleContents) {
   const scaled = (value, key, factor) => numeric(value * (scaleContents ? factor : 1), bounds[key]);
   for (const key of ["outer", "inner", "gap", "corner"]) c[key] = scaled(c[key], key, ratio);
   for (const layer of c.layers) {
+    if (layer.alternateSize !== undefined) layer.alternateSize = scaled(layer.alternateSize, "size", ratio);
     for (const key of ["size", "spacing", "spacingY", "margin", "x", "y"]) {
       if (layer[key] === undefined) continue;
       layer[key] = scaled(layer[key], key, key === "x" ? rx : key === "y" ? ry : ratio);

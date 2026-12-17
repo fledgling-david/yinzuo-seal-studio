@@ -6,8 +6,9 @@
   <title>印作 · 在线印章设计器</title>
   <meta name="description" content="在线设计圆形、椭圆、方形和姓名印章图稿。独立排版、拖动定位、透明 PNG 和 SVG 导出，内容只留在本机。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='8' fill='%23b53327'/%3E%3Ctext x='5' y='32' fill='white' font-size='32'%3E印%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=3.1">
-  <script type="module" src="./app.js?v=3.1"></script>
+  <link rel="stylesheet" href="./styles.css?v=4">
+  <link rel="stylesheet" href="./workspace.css?v=4">
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +18,15 @@
         <path d="M17 9 9 12V30L17 27M9 20H17 M22 32V10H31V26H27" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
       </svg>
       <strong>印作</strong><h1>在线印章设计器</h1>
+    </div>
+    <div class="project-tools" role="group" aria-label="作品管理">
+      <button id="openProjects" data-icon="folder" aria-haspopup="dialog">我的印章</button>
+      <div class="project-meta">
+        <strong id="projectTitle">未命名印章</strong>
+        <span id="projectStatus" role="status">尚未保存</span>
+      </div>
+      <button id="saveProject" data-icon="save" title="保存当前作品 (Ctrl+S)">保存</button>
+      <button id="saveAsProject" title="另存为独立作品 (Ctrl+Shift+S)">另存为</button>
     </div>
     <div class="actions">
       <button id="undo" class="icon-btn" data-icon="undo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled></button>
@@ -108,10 +118,76 @@
     <span data-icon="shield">本地生成，印面内容不会上传</span>
     <span>仅供设计演示，不具备法律效力。请勿伪造或冒用印章。</span>
   </footer>
+  <dialog id="projectsDialog" aria-labelledby="projectsTitle">
+    <div class="projects-head">
+      <div class="heading">
+        <h2 id="projectsTitle" data-icon="folder">我的印章</h2>
+        <button id="closeProjects" data-icon="close" class="icon-btn" aria-label="关闭作品库" autofocus></button>
+      </div>
+      <p>仅保存在当前浏览器。清除网站数据会丢失作品，请定期备份。</p>
+      <div class="project-controls">
+        <label class="search-projects" data-icon="search">
+          <input type="search" id="projectSearch" placeholder="搜索作品名或模板" aria-label="搜索作品名或模板" autocomplete="off">
+        </label>
+        <input type="file" accept=".json,application/json" id="importProjects" hidden>
+        <button id="importButton" class="project-btn" data-icon="upload">导入备份</button>
+        <button id="backupAll" class="project-btn" data-icon="download" disabled>全部备份</button>
+      </div>
+      <p id="projectMessage" role="status" hidden></p>
+    </div>
+    <div id="projectList" class="scrollpane">
+      <section id="draftSection" hidden>
+        <h2>草稿 <span id="draftCount"></span></h2>
+        <div class="projects-grid" id="draftGrid"></div>
+        <button id="moreDrafts" class="more-projects" hidden>查看更多草稿</button>
+      </section>
+      <section id="savedSection" hidden>
+        <h2>已保存 <span id="savedCount"></span></h2>
+        <div class="projects-grid" id="projectGrid"></div>
+        <button id="moreProjects" class="more-projects" hidden>查看更多作品</button>
+      </section>
+      <div class="empty-projects" id="emptyProjects" hidden>
+        <div data-icon="folder"></div>
+        <h2 id="emptyTitle">还没有作品</h2>
+        <p id="emptyHint">保存印章后，随时可以回来编辑或复制。</p>
+        <button id="saveFromLibrary" class="project-btn accent" data-icon="save">保存当前印章</button>
+      </div>
+    </div>
+    <div class="projects-foot">
+      <span>可编辑的 JSON 备份含印面文字，请妥善保管。</span>
+      <button class="link" data-icon="download" id="backupCurrent">备份当前画布</button>
+    </div>
+  </dialog>
+  <dialog id="nameDialog" class="project-modal" aria-labelledby="nameHeading">
+    <form id="nameForm">
+      <h2 id="nameHeading">保存印章</h2>
+      <label for="projectName">作品名称</label>
+      <input id="projectName" type="text" maxlength="96" autocomplete="off" placeholder="给这枚印章起个名字" autofocus>
+      <p id="nameHint"></p>
+      <p id="nameError" class="project-error" role="alert" hidden></p>
+      <div class="modal-buttons">
+        <button type="button" id="cancelName" class="project-btn">取消</button>
+        <button id="confirmName" type="submit" class="project-btn accent">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="deleteDialog" class="project-modal" aria-labelledby="deleteHeading">
+    <h2 id="deleteHeading">删除作品</h2>
+    <p id="deleteText"></p>
+    <p id="deleteError" class="project-error" role="alert" hidden></p>
+    <div class="modal-buttons">
+      <button id="cancelDelete" class="project-btn" autofocus>取消</button>
+      <button id="confirmDelete" class="project-btn accent">确认删除</button>
+    </div>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="heading"><h2 id="guideTitle">使用说明</h2><button data-icon="close" class="icon-btn" aria-label="关闭" id="closeGuide"></button></div>
     <h3>选模板，再选印面元素</h3>
     <p>在左上方选择类型和模板。手机上轻触「模板」。每个模板都有自己的初始值，切换模板会载入示例，点「撤销」可回到上一步。左右面板可以独立滚动。</p>
+    <h3>保存和复用</h3>
+    <p>点「保存」为作品命名，再次保存会更新当前作品。「另存为」会保留原件。也可按 Ctrl / ⌘ + S 保存，按住 Shift 一起按可另存为。切换模板会新建作品。</p>
+    <p>在「我的印章」中点缩略图继续编辑，也可复制、重命名、备份或删除。未保存的修改会自动暂存为草稿，刷新后可在这里找回。草稿和作品只留在当前浏览器，清除网站数据或退出隐私浏览可能导致丢失。</p>
+    <p>换设备时先备份 JSON，再在新设备导入。导入会新建作品，不会覆盖原件。PNG 和 SVG 是成品图片，不能用于恢复图层。</p>
     <h3>每段文字单独排版</h3>
     <p>点印面或元素列表中的文字、图案即可切换设置。滑动或直接输入数值，回车确认。弧形边距从边线内沿向内量，横排和竖排的正边距向上偏移，分栏正边距向内收。文字过长会自动缩排。防伪码是底部文字图层，仅供排版，不提供真伪验证。</p>
     <h3>基准尺寸与字号</h3>
@@ -120,7 +196,7 @@
     <p>用鼠标或手指拖动元素。点选印面后，按方向键移动 1 px，按住 Shift 移动 10 px。X 向右为正，Y 向下为正，均相对排版基准。可随时撤销或重做。</p>
     <h3>边线与导出</h3>
     <p>在「边线设置」单独调整外边线、内边线和净间距。画布预览倍率、参考线、选中标记和底格不会导出。PNG 保留当前外观，SVG 保留文字，换设备打开时字体可能不同。点击 PNG 旁的箭头可选高清倍率和复制 Data URI。</p>
-    <p class="muted">所有编辑在浏览器内完成，刷新前请导出。请仅用于获得授权的设计、原型或演示。</p>
+    <p class="muted">所有编辑在浏览器内完成。请仅用于获得授权的设计、原型或演示。</p>
   </dialog>
   <noscript>请开启 JavaScript 以编辑印章。</noscript>
 </body>

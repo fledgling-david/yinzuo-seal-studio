@@ -35,7 +35,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir public
-          cp index.html styles.css app.js stamp.js renderer.js public/
+          cp index.html styles.css workspace.css app.js stamp.js renderer.js workspace.js projects.js public/
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
